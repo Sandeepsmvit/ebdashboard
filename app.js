@@ -985,6 +985,7 @@
     if (!health.users) $('#loginErr').textContent = 'No users yet: add EB_ADMIN_EMAIL and EB_ADMIN_PASSWORD in Netlify → Site configuration → Environment variables, then redeploy.';
     $('#loginForm').onsubmit = async (e) => {
       e.preventDefault(); $('#loginErr').textContent = '';
+      const sb = $('#loginForm button[type=submit]').getBoundingClientRect(); if (window.ebStrike) window.ebStrike(sb.left + sb.width / 2, sb.top + sb.height / 2);
       try { const j = await API.json('login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: $('#em').value.trim(), password: $('#pw').value }) });
         API.token = j.token; localStorage.setItem('eb_token', j.token); S.user = { email: j.email, role: j.role }; $('#pw').value = ''; showApp(); loadData();
       } catch (er) { $('#loginErr').textContent = er.message; }

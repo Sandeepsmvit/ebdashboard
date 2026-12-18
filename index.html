@@ -111,19 +111,21 @@ h1,h2,h3{letter-spacing:-.01em}
 .hdrLogo{height:30px;max-width:120px;object-fit:contain;background:#fff;border-radius:8px;padding:3px 6px}
 
 /* sign-in */
-#login{position:fixed;inset:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(400px,520px);grid-template-rows:100%;background:radial-gradient(1100px 760px at 28% 52%,#40157a 0%,#270b4d 55%,#150530 100%);color:#fff;overflow:hidden}
+#login{position:fixed;inset:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(400px,520px);grid-template-rows:100%;background:radial-gradient(1000px 700px at 30% 60%,#3a1170 0%,#1f0840 52%,#0d0322 100%);color:#fff;overflow:hidden}
 #login.hidden{display:none}
 #gridCanvas{position:absolute;inset:0;width:100%;height:100%}
 .lg-left{position:relative;z-index:1;padding:40px 56px;display:flex;flex-direction:column;pointer-events:none;height:100%;min-height:0}
 .lg-brand{display:flex;align-items:center;gap:12px;font-weight:600;font-size:17px}
 .lg-mark{width:34px;height:34px;border-radius:10px;background:var(--amber);display:inline-grid;place-items:center;flex:none}
 .lg-mark.big{width:56px;height:56px;border-radius:16px}
-.lg-line{font-size:42px;line-height:1.08;font-weight:700;letter-spacing:-.025em;max-width:11ch;margin:56px 0 0;text-shadow:0 2px 24px rgba(20,4,40,.6)}
+.lg-line{font-size:58px;line-height:1.02;font-weight:700;letter-spacing:-.035em;max-width:7ch;margin:56px 0 0;text-shadow:0 2px 24px rgba(20,4,40,.6)}
 .lg-left .meter{margin-top:auto}
 .meter{align-self:flex-start;background:rgba(10,3,24,.55);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:14px 16px}
 .meter-top{display:flex;justify-content:space-between;gap:40px;color:rgba(255,255,255,.55);font-size:12px;margin-bottom:10px}
 .drums{display:flex;gap:5px}
 .drums span{width:40px;height:56px;border-radius:7px;background:linear-gradient(#0c0420,#2a1250 45%,#2a1250 55%,#0c0420);color:#f6f2ff;font-size:34px;font-weight:600;display:grid;place-items:center;font-variant-numeric:tabular-nums;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.drums span.roll{animation:roll .35s cubic-bezier(.2,.8,.2,1)}
+@keyframes roll{from{transform:translateY(-35%);opacity:.2}to{transform:none;opacity:1}}
 .drums span.dec{background:linear-gradient(#3a2300,#8a5a00 45%,#8a5a00 55%,#3a2300);color:var(--amber)}
 .lg-form{position:relative;z-index:2;display:flex;align-items:center;justify-content:center;padding:32px}
 .lg-card{width:100%;max-width:400px;background:#fff;color:var(--text);border-radius:24px;padding:36px 34px 30px;box-shadow:0 30px 80px rgba(8,0,24,.55),0 0 0 1px rgba(255,255,255,.08)}
@@ -195,10 +197,10 @@ tbody tr:hover td{background:#f8fafd}
   <canvas id="gridCanvas" aria-hidden="true"></canvas>
   <div class="lg-left" aria-hidden="true">
     <div class="lg-brand"><span class="lg-mark"><svg width="18" height="18" viewBox="0 0 32 32"><path d="M18 3 7 18h8l-2 11 12-16h-8z" fill="#22093f"/></svg></span>EB Monthly Cost</div>
-    <h2 class="lg-line">Every store's power bill, accounted for.</h2>
+    <h2 class="lg-line">Every bolt, billed.</h2>
     <div class="meter">
-      <div class="meter-top"><span>kWh</span><span>All stores</span></div>
-      <div class="drums"><span>0</span><span>1</span><span>8</span><span>0</span><span>1</span><span class="dec">2</span></div>
+      <div class="meter-top"><span>kWh</span><span>Live grid</span></div>
+      <div class="drums" id="drums"><span>0</span><span>1</span><span>8</span><span>0</span><span>1</span><span class="dec">2</span></div>
     </div>
   </div>
   <section class="lg-form">
