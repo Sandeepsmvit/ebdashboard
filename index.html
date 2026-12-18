@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EB Monthly Cost Dashboard</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23257de0'/><path d='M18 4 8 18h7l-2 10 11-15h-7z' fill='white'/></svg>">
+<style>
+:root{
+  --bg:#f5f6f8; --surface:#ffffff; --surface-2:#f0f2f5; --border:#e2e5ea; --border-strong:#cfd4db;
+  --text:#191919; --text-2:#5c6370; --text-3:#8a909b;
+  --accent:#257de0; --accent-soft:#e8f1fc; --accent-ink:#1a5fb0;
+  --good:#0a7d24; --good-soft:#e6f4e9; --warn:#a15c00; --warn-soft:#fdf1dc; --bad:#c62828; --bad-soft:#fdeaea;
+  --partial:#fff4d6; --radius:10px; --shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.05);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  font-size:14px; color:var(--text); background:var(--bg);
+}
+*{box-sizing:border-box} body{margin:0} button,input,select{font:inherit;color:inherit}
+.num{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+a{color:var(--accent-ink)}
+/* login */
+#login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+.login-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:32px;width:360px;box-shadow:var(--shadow)}
+.login-card h1{font-size:20px;margin:12px 0 4px} .login-card p{color:var(--text-2);margin:0 0 20px}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px} .field label{font-size:12px;color:var(--text-2);font-weight:600}
+.field input,.field select{padding:9px 11px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface)}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:8px;border:1px solid var(--border-strong);background:var(--surface);cursor:pointer;font-weight:500;white-space:nowrap}
+.btn:hover{background:var(--surface-2)} .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff} .btn.primary:hover{background:var(--accent-ink)}
+.btn.danger{color:var(--bad)} .btn:disabled{opacity:.5;cursor:default} .btn.sm{padding:5px 10px;font-size:13px}
+.err{color:var(--bad);font-size:13px;min-height:18px}
+/* shell */
+header{background:var(--surface);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:20}
+.hrow{display:flex;align-items:center;gap:16px;padding:10px 20px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px}
+.brand small{font-weight:400;color:var(--text-3);font-size:12px}
+.spacer{flex:1} .who{color:var(--text-2);font-size:13px}
+nav{display:flex;gap:2px;padding:0 16px} nav button{border:0;background:none;padding:10px 14px;cursor:pointer;color:var(--text-2);border-bottom:2px solid transparent;font-weight:500}
+nav button.on{color:var(--accent-ink);border-bottom-color:var(--accent)} nav button .pill{margin-left:6px}
+.banner{background:var(--warn-soft);color:var(--warn);padding:8px 20px;font-size:13px;border-bottom:1px solid #f3dfb8}
+main{padding:16px 20px 60px;max-width:1600px;margin:0 auto}
+.filters{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px;margin-bottom:14px}
+.filters .f{display:flex;flex-direction:column;gap:4px} .filters label{font-size:11px;color:var(--text-3);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
+.filters select,.filters input{padding:6px 8px;border:1px solid var(--border-strong);border-radius:7px;background:var(--surface);min-width:110px}
+.seg{display:inline-flex;border:1px solid var(--border-strong);border-radius:8px;overflow:hidden} .seg button{border:0;background:var(--surface);padding:6px 11px;cursor:pointer;font-size:13px}
+.seg button.on{background:var(--accent);color:#fff}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin-bottom:14px}
+.card h2{font-size:15px;margin:0 0 4px} .card .sub{color:var(--text-2);font-size:13px;margin:0 0 12px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:14px}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;box-shadow:var(--shadow)}
+.kpi .l{font-size:12px;color:var(--text-2);font-weight:600} .kpi .v{font-size:24px;font-weight:700;margin-top:4px;font-variant-numeric:tabular-nums} .kpi .d{font-size:12px;color:var(--text-3);margin-top:2px}
+.up{color:var(--bad)} .down{color:var(--good)}
+.grid2{display:grid;grid-template-columns:2fr 1fr;gap:14px} @media(max-width:1100px){.grid2{grid-template-columns:1fr}}
+.chartbox{position:relative;height:300px}
+.tablewrap{overflow:auto;max-height:70vh;border:1px solid var(--border);border-radius:8px}
+table{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
+th,td{padding:6px 10px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}
+thead th{position:sticky;top:0;background:var(--surface-2);font-weight:600;color:var(--text-2);z-index:2;cursor:pointer;user-select:none;white-space:nowrap}
+tbody tr:hover td{background:#fafbfc} td.sticky,th.sticky{position:sticky;left:0;background:var(--surface);z-index:1} thead th.sticky{z-index:3;background:var(--surface-2)}
+tfoot td{position:sticky;bottom:0;background:var(--surface-2);font-weight:700;border-top:1px solid var(--border-strong)}
+td.partial{background:var(--partial)} td.none{color:var(--text-3);text-align:center}
+.muted{color:var(--text-3)} .small{font-size:12px}
+.pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:600;background:var(--surface-2);color:var(--text-2)}
+.pill.good{background:var(--good-soft);color:var(--good)} .pill.warn{background:var(--warn-soft);color:var(--warn)} .pill.bad{background:var(--bad-soft);color:var(--bad)} .pill.info{background:var(--accent-soft);color:var(--accent-ink)}
+.checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-bottom:14px}
+.chk{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px;cursor:pointer;box-shadow:var(--shadow);display:flex;gap:12px}
+.chk:hover{border-color:var(--accent)} .chk.sel{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.chk .ic{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;flex:none}
+.chk .ic.good{background:var(--good-soft);color:var(--good)} .chk .ic.warn{background:var(--warn-soft);color:var(--warn)} .chk .ic.bad{background:var(--bad-soft);color:var(--bad)} .chk .ic.info{background:var(--accent-soft);color:var(--accent-ink)}
+.chk .t{font-weight:600} .chk .c{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums} .chk .x{font-size:12px;color:var(--text-2);margin-top:2px}
+.drop{border:2px dashed var(--border-strong);border-radius:12px;padding:30px;text-align:center;background:var(--surface-2);cursor:pointer}
+.drop.over{border-color:var(--accent);background:var(--accent-soft)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.split{font-size:12px;color:var(--text-2)} .split b{color:var(--text)}
+.drawer{position:fixed;inset:0 0 0 auto;width:min(1240px,100vw);background:var(--surface);box-shadow:-8px 0 30px rgba(0,0,0,.15);z-index:50;display:flex;flex-direction:column}
+.drawer .dh{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;gap:10px;align-items:flex-start} .drawer .db{padding:16px 20px;overflow:auto}
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.25);z-index:49}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:8px;z-index:60;font-size:13px}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--text-2);margin:8px 0} .legend span{display:inline-flex;align-items:center;gap:6px} .sw{width:12px;height:12px;border-radius:3px;border:1px solid var(--border-strong)}
+.pager{display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:10px;font-size:13px}
+.progress{height:6px;background:var(--surface-2);border-radius:4px;overflow:hidden;margin-top:10px} .progress div{height:100%;background:var(--accent);width:0}
+.hidden{display:none!important}
+.sumt tr.sec td{background:var(--surface-2);font-weight:700;color:var(--text-2);font-size:12px;text-transform:uppercase;letter-spacing:.03em;padding-top:10px}
+.sumt tr.bold td{font-weight:700} .sumt tr.grand td{font-weight:800;background:var(--accent-soft)} .sumt tr.mutedrow td{color:var(--text-3)}
+td.drill{cursor:pointer} td.drill:hover{background:var(--accent-soft)!important;text-decoration:underline}
+td.notlive{background:#f3f4f6;color:var(--text-3)}
+.formgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:0 14px}
+textarea{font:inherit;padding:9px 11px;border:1px solid var(--border-strong);border-radius:8px}
+.rules li{margin-bottom:6px}
+.drawer td:first-child{white-space:nowrap}
+.dl{display:flex;gap:14px;align-items:center;justify-content:space-between;padding:12px 0;border-top:1px solid var(--border)} .dl:first-of-type{border-top:0}
+nav{overflow-x:auto;white-space:nowrap}
+</style>
+</head>
+<body>
+<div id="login" class="hidden">
+  <div class="login-card">
+    <div class="brand"><svg width="28" height="28" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#257de0"/><path d="M18 4 8 18h7l-2 10 11-15h-7z" fill="#fff"/></svg> EB Monthly Cost</div>
+    <h1>Sign in</h1><p>Use the email and password your admin created for you.</p>
+    <form id="loginForm">
+      <div class="field"><label for="em">Email</label><input id="em" type="email" autocomplete="username" required></div>
+      <div class="field"><label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" required></div>
+      <div class="err" id="loginErr"></div>
+      <button class="btn primary" style="width:100%;justify-content:center" type="submit">Sign in</button>
+    </form>
+  </div>
+</div>
+
+<div id="app" class="hidden">
+  <header>
+    <div class="hrow">
+      <div class="brand"><svg width="26" height="26" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#257de0"/><path d="M18 4 8 18h7l-2 10 11-15h-7z" fill="#fff"/></svg>
+        <div>EB Monthly Cost<br><small id="dataInfo">No data yet</small></div></div>
+      <div class="spacer"></div>
+      <span class="who" id="who"></span>
+      <button class="btn primary" id="goUpload">⬆ Upload dump</button>
+      <button class="btn" id="logout">Sign out</button>
+    </div>
+    <nav id="tabs">
+      <button data-tab="dash" class="on">Dashboard</button>
+      <button data-tab="summary">Monthly summary</button>
+      <button data-tab="pivot">Store × Month</button>
+      <button data-tab="bills">Bills &amp; splits</button>
+      <button data-tab="manual">LL bills &amp; manual</button>
+      <button data-tab="stores">Store master</button>
+      <button data-tab="checks">Checks <span class="pill" id="chkCount">0</span></button>
+      <button data-tab="recon">RAW EB check</button>
+      <button data-tab="downloads">Downloads</button>
+      <button data-tab="upload">Upload &amp; settings</button>
+    </nav>
+  </header>
+  <div class="banner hidden" id="demoBanner">Demo mode – no database connected, so data stays only in this browser tab. Add your Supabase URL and key in <b>config.js</b> to turn on login and saving.</div>
+  <main>
+    <div class="filters" id="filters">
+      <div class="f"><label>Region</label><select id="fRegion"></select></div>
+      <div class="f"><label>City</label><select id="fCity"></select></div>
+      <div class="f"><label>Store status</label><select id="fStatus"></select></div>
+      <div class="f"><label>EB scope</label><select id="fScope"></select></div>
+      <div class="f"><label>Store type</label><select id="fType"></select></div>
+      <div class="f"><label>Search store / code / CA</label><input id="fSearch" placeholder="e.g. Hennur or 1472622220" style="width:200px"></div>
+      <div class="f"><label>From</label><select id="fFrom"></select></div>
+      <div class="f"><label>To</label><select id="fTo"></select></div>
+      <div class="f"><label>Show (store × month)</label><div class="seg" id="fMeasure"><button data-v="final" class="on" title="Actual + estimate + FR">Final ₹</button><button data-v="actual">Actual ₹</button><button data-v="units">Units</button></div></div>
+      <div class="f"><label>Split</label><div class="seg" id="fMode"><button data-v="calendar" class="on" title="Every day of a bill goes to the month it falls in">Day-wise (exact)</button><button data-v="tracker" title="Normal 27–35 day bill wholly in its main month, like RAW EB">RAW EB style</button></div></div>
+      <div class="spacer"></div>
+      <button class="btn sm" id="resetF">Reset</button>
+    </div>
+    <section id="tab-dash"></section>
+    <section id="tab-summary" class="hidden"></section>
+    <section id="tab-recon" class="hidden"></section>
+    <section id="tab-downloads" class="hidden"></section>
+    <section id="tab-pivot" class="hidden"></section>
+    <section id="tab-bills" class="hidden"></section>
+    <section id="tab-manual" class="hidden"></section>
+    <section id="tab-stores" class="hidden"></section>
+    <section id="tab-checks" class="hidden"></section>
+    <section id="tab-upload" class="hidden"></section>
+  </main>
+</div>
+<div id="drawerHost"></div>
+<script src="config.js"></script>
+<script src="vendor/xlsx.full.min.js"></script>
+<script src="vendor/chart.umd.min.js"></script>
+<script src="vendor/supabase.js"></script>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
