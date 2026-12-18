@@ -1,47 +1,34 @@
 # EB Monthly Cost Dashboard
 
-Upload the TWD **Bill Download** dump (.xlsx) → the site matches bills by **CA no. (Consumer ID)**, splits short / long bills by days into months, runs the checks, and saves everything so the whole team sees the same numbers.
+Upload the TWD **Bill Download** dump (.xlsx) → bills are matched to stores by **CA no. (Consumer ID)**, every day's cost goes into its own month, missing days are estimated, checks run, and everything is saved so the whole team sees the same numbers.
 
-* Hosting: **Netlify** (free) — static site, no build step.
-* Database + login: **Supabase** (free) — Postgres + email/password sign-in.
-* The Excel file is read inside the browser. Only the bill fields needed are saved (no PDFs, no full dump).
-
-Open `index.html` with no keys in `config.js` and it runs in **demo mode** (no login, nothing saved) — handy to try it first.
+* Everything runs on **Netlify** (free): the website, the login and the data (Netlify Blobs). No other service — the browser only talks to your own `*.netlify.app` link, so office networks that block Supabase etc. are not a problem.
+* The Excel file is read inside the browser; only the bill fields needed are saved.
 
 ---
 
-## One-time setup (≈15 minutes)
+## Put it live (≈10 minutes)
 
-### 1. Supabase (database + login)
-1. Go to https://supabase.com → sign up → **New project** (any name, e.g. `eb-dashboard`, region **Mumbai (ap-south-1)**, set a DB password you keep safe).
-2. Left menu **SQL Editor** → **New query** → paste everything from `supabase_setup.sql` → **Run**. You should see "Success".
-3. **Authentication → Sign In / Providers** (or *Providers → Email*): keep Email on, and turn **off "Allow new users to sign up"** so only people you add can get in.
-4. **Authentication → Users → Add user → Create new user**: enter email + password for each person (tick *Auto confirm user*).
-5. **Project Settings → API** (or *Data API*): copy the **Project URL** and the **anon public** key.
+1. **Netlify account** — go to https://app.netlify.com and sign up / log in with GitHub.
+2. **Import the repo** — *Add new site* → *Import an existing project* → *GitHub* → pick **ebdashboard**.
+   Branch `main`, **Build command: empty**, **Publish directory: `.`**, Functions directory: `netlify/functions` (already set in `netlify.toml`). Click **Deploy**.
+3. **First admin login** — *Site configuration* → *Environment variables* → *Add a variable*:
+   * `EB_ADMIN_EMAIL` = your email
+   * `EB_ADMIN_PASSWORD` = a password (8+ characters)
+   Then *Deploys* → *Trigger deploy* → *Deploy site* so it picks them up.
+4. **Rename the link** — *Site configuration* → *Change site name* (e.g. `zepto-eb-dashboard` → `https://zepto-eb-dashboard.netlify.app`).
+5. **Sign in** with that email + password. Go to *Upload & settings* → **Change my password**, then **Add user** for each colleague (email + temporary password, role User or Admin).
+6. **Load data** — *Store master* → *Bulk update from Excel* (RAW EB or `Store master from RAW EB.xlsx`), then *Upload & settings* → drop the BillDetails dump → *Save*.
 
-### 2. Put the keys in the site
-Open `config.js` and paste them:
-```js
-window.EB_CONFIG = {
-  SUPABASE_URL: 'https://xxxxxxxx.supabase.co',
-  SUPABASE_ANON_KEY: 'eyJhbGciOi...',
-};
-```
-The anon key is meant to be public — the database only answers signed-in users (row level security in the SQL).
+Every push to `main` on GitHub redeploys the site automatically; the data stays.
 
-### 2b. Supabase blocked on your network?
-Many Indian networks (Jio, Airtel, ACT, some office firewalls) block `*.supabase.co`. The site never calls it from the browser: it calls `/sb/…` on your Netlify site and Netlify forwards it (see `netlify.toml`). So:
-- In `netlify.toml`, replace `YOUR-PROJECT-REF` with your project id (the part before `.supabase.co`).
-- Users only need the Netlify link to work.
-- For the one-time Supabase setup (steps 1–5), if supabase.com won't open, use mobile hotspot / home Wi-Fi, or set DNS to 1.1.1.1.
+**Run it on your laptop instead** (optional): `npm install` then `node dev-server.mjs` → http://localhost:8888 (login `admin@local` / `changeme123`, data in `.data/`). Opening `index.html` directly runs a demo that saves nothing.
 
-### 3. Netlify (hosting)
-Easiest: https://app.netlify.com/drop → drag the whole **site folder** (the one with `index.html`) onto the page. You get a link like `https://something.netlify.app`.
-Rename it under *Site configuration → Change site name*. To update later, open the site → **Deploys** → drag the folder again.
-
-(Or put the folder in a GitHub repo and "Import from Git" in Netlify — publish directory `.`, no build command.)
-
----
+### Security
+* Passwords are stored hashed; a login token lasts 7 days; 8 wrong passwords lock that email for 15 minutes.
+* Removing a user or changing a password signs that user out everywhere.
+* All data calls need a signed-in user. Only admins can add / remove users.
+* The admin from the environment variables is created once; changing the variables later does not change an existing password (use *Change my password* or have another admin reset it).
 
 ## Monthly use
 1. **Store master** (first time, then whenever stores change): Store master tab → *Bulk update from Excel* — one row per consumer no. with Region, City, Store Name, Store Code, Project Code, Launch date, Launch Month, Closed date, Store owned by/Franchise/inhouse, Store Type, Standalone Co-located, Meter count, Cycle, EB Board Name / Landlord Name, Billing done in KWH/KVAH, Consumer No., MF, Load As per Agreement, Sanctioned Load (+ optional Store Status, EB Scope, Status Since, FR Monthly Amount, Remarks). Matched on Store Code; only columns in the file change, blank cells keep the old value; RAW EB works as it is. Or *+ Add store* / click a store to edit. Fields: store code, name, region, city, status (+ “since” date for Dark Mode / Temp Closed), EB scope (Zepto / LL reimbursement / Information NA / Franchise / Power NA (on DG)), store type, ownership, launch date, closed date, FR monthly amount, consumer nos (one per meter → meter count).
@@ -56,12 +43,6 @@ Rename it under *Site configuration → Change site name*. To update later, open
 
 ## Backdated bills
 A dump with older bills (even months before anything uploaded so far) is fine: the bills are saved, the months are added on the left automatically, their cost goes to the right months, and any estimate for those days is replaced by the actual. A revised bill for the same consumer no. and same closing date replaces the older one (latest uploaded wins).
-
-## Upgrading from an earlier version
-Run `supabase_setup.sql` again — it only adds what is missing.
-
-## Upgrading from v1
-Run the new `supabase_setup.sql` again (it adds the new tables/columns and removes the old `eb_stores` table), replace the site files on Netlify (keep your `config.js`), then upload the store master.
 
 ## How the numbers are worked out
 | Step | Rule |
@@ -82,8 +63,10 @@ Run the new `supabase_setup.sql` again (it adds the new tables/columns and remov
 |---|---|
 | `index.html`, `app.js` | the dashboard |
 | `engine.js` | all calculation rules (one place to change logic) |
-| `config.js` | your Supabase URL + key |
-| `supabase_setup.sql` | tables (bills, store, meter, manual, uploads) + security, run once |
-| `vendor/` | SheetJS, Chart.js, supabase-js (bundled, no CDN needed) |
+| `netlify/functions/api.mjs` | login, users and data storage (Netlify Function + Netlify Blobs) |
+| `netlify.toml`, `package.json` | Netlify settings |
+| `dev-server.mjs` | run the same thing on your own computer |
+| `config.js` | `FORCE_DEMO` switch only — nothing to fill in |
+| `vendor/` | SheetJS, Chart.js (bundled, no CDN needed) |
 
-Free-tier notes: Supabase pauses a free project after ~1 week with no visits — open the Supabase dashboard and click *Restore* if the site stops loading data. 500 MB database is enough for many years of bills (~10k rows ≈ 5 MB).
+Data is kept as JSON documents: one per bill month (`bills/2026-11` …) plus `stores`, `meters`, `manual`, `uploads`. Two people saving the same document at the same moment is detected and retried, never silently overwritten.

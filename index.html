@@ -96,7 +96,7 @@ nav{overflow-x:auto;white-space:nowrap}
 <div id="login" class="hidden">
   <div class="login-card">
     <div class="brand"><svg width="28" height="28" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#257de0"/><path d="M18 4 8 18h7l-2 10 11-15h-7z" fill="#fff"/></svg> EB Monthly Cost</div>
-    <h1>Sign in</h1><p>Use the email and password your admin created for you.</p>
+    <h1>Sign in</h1><p>Use the email and password your admin gave you.</p>
     <form id="loginForm">
       <div class="field"><label for="em">Email</label><input id="em" type="email" autocomplete="username" required></div>
       <div class="field"><label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" required></div>
@@ -129,7 +129,7 @@ nav{overflow-x:auto;white-space:nowrap}
       <button data-tab="upload">Upload &amp; settings</button>
     </nav>
   </header>
-  <div class="banner hidden" id="demoBanner">Demo mode – no database connected, so data stays only in this browser tab. Add your Supabase URL and key in <b>config.js</b> to turn on login and saving.</div>
+  <div class="banner hidden" id="demoBanner">Demo mode – the site is opened without its Netlify backend, so data stays only in this browser tab. Deploy it on Netlify (from GitHub) to get login and saving.</div>
   <main>
     <div class="filters" id="filters">
       <div class="f"><label>Region</label><select id="fRegion"></select></div>
@@ -161,7 +161,6 @@ nav{overflow-x:auto;white-space:nowrap}
 <script src="config.js"></script>
 <script src="vendor/xlsx.full.min.js"></script>
 <script src="vendor/chart.umd.min.js"></script>
-<script src="vendor/supabase.js"></script>
 <script src="engine.js"></script>
 <script src="app.js"></script>
 </body>

@@ -1,0 +1,9 @@
+{
+  "name": "eb-dashboard",
+  "private": true,
+  "description": "EB monthly cost dashboard — static site + one Netlify Function (Netlify Blobs storage)",
+  "type": "module",
+  "dependencies": {
+    "@netlify/blobs": "^11.1.14"
+  }
+}

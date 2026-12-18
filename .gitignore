@@ -3,3 +3,5 @@ node_modules/
 *.xlsx
 *.xls
 *.csv
+.data/
+.netlify/

@@ -16,7 +16,7 @@
   const MTYPES = { ll_bill: 'LL / landlord bill', other_bill: 'Other bill (not in dump)', fr: 'FR reimbursement', power_na: 'Power NA (on DG) for the month' };
   const STATUSES = ['Live', 'Upcoming', 'Dark Mode', 'Temp Closed', 'Perm. Closed'];
   const S = {
-    cloud: !!(CFG.SUPABASE_URL && CFG.SUPABASE_ANON_KEY), sb: null, user: null,
+    cloud: false, user: null,
     bills: [], stores: [], meters: [], manual: [], uploads: [], pending: null,
     settings: Object.assign({}, DEF_SETTINGS, safeJSON(localStorage.getItem('eb_settings'))),
     F: Object.assign({}, DEF_F), tab: 'dash', charts: [], recon: null, dlMonth: null, C: null, pivotSort: { col: 'total', dir: -1 }, billsPage: 0, billsOnly: 'all', chk: 'control', chart: null, editManual: null,
@@ -25,35 +25,62 @@
   function safeJSON(s) { try { return JSON.parse(s) || {}; } catch (e) { return {}; } }
   function toast(msg, ms) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), ms || 3200); }
 
-  // ======================= storage (Supabase or in-memory demo) =======================
-  const T = { bills: ['eb_bills', 'key'], stores: ['eb_store', 'store_code'], meters: ['eb_meter', 'ca'], manual: ['eb_manual', 'id'], uploads: ['eb_uploads', 'id'] };
-  const MEM = { bills: new Map(), stores: new Map(), meters: new Map(), manual: new Map(), uploads: new Map() }; let memSeq = 1;
+  // ======================= storage =======================
+  // On Netlify: the site's own /api function + Netlify Blobs (nothing else to reach). Data is kept as JSON documents:
+  // bills/<YYYY-MM> (one per bill month), stores, meters, manual, uploads. Opened without the function → demo (in this tab only).
+  const T = { bills: 'key', stores: 'store_code', meters: 'ca', manual: 'id', uploads: 'id' };
+  const chunkOf = (n, r) => (n !== 'bills' ? n : 'bills/' + ((r.bill_month || r.period_to || '').slice(0, 7) || 'none'));
+  const MEM = {}; // chunk key → { etag, rows: Map(pk → row) }
+  const API = {
+    token: localStorage.getItem('eb_token') || '',
+    async call(path, opt) {
+      opt = opt || {}; const h = Object.assign({}, opt.headers || {}); if (API.token) h.authorization = 'Bearer ' + API.token;
+      const r = await fetch('/api/' + path, Object.assign({}, opt, { headers: h, cache: 'no-cache' }));
+      if (r.status === 401 && path !== 'login') { signedOut('Your session ended — please sign in again.'); throw Object.assign(new Error('Please sign in again.'), { status: 401 }); }
+      return r;
+    },
+    async json(path, opt) { const r = await API.call(path, opt); const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.error || 'Request failed (' + r.status + ')'), { status: r.status, body: j }); return j; },
+  };
+  async function fetchChunk(key) {
+    if (!S.cloud) { if (!MEM[key]) MEM[key] = { etag: 'local', rows: new Map() }; return; }
+    const r = await API.call('get?key=' + encodeURIComponent(key));
+    if (r.status === 404) { MEM[key] = { etag: 'new', rows: new Map() }; return; }
+    if (!r.ok) throw new Error('Could not load ' + key + ' (' + r.status + ')');
+    const arr = await r.json(); const pk = T[key.split('/')[0]];
+    MEM[key] = { etag: r.headers.get('etag') || 'new', rows: new Map(arr.map((x) => [x[pk], x])) };
+  }
+  async function saveChunk(key, apply) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (!MEM[key]) await fetchChunk(key);
+      const c = MEM[key]; const rows = new Map(c.rows); apply(rows);
+      if (!S.cloud) { MEM[key] = { etag: 'local', rows }; return; }
+      const body = JSON.stringify([...rows.values()]);
+      if (body.length > 5.5e6) throw new Error('Too much data in one block (' + key + '). Ask for the storage to be split further.');
+      try { const j = await API.json('put?key=' + encodeURIComponent(key) + '&base=' + encodeURIComponent(c.etag || 'new'), { method: 'PUT', body, headers: { 'content-type': 'application/json' } }); MEM[key] = { etag: j.etag, rows }; return; }
+      catch (e) { if (e.status === 409) { await fetchChunk(key); continue; } throw e; }
+    }
+    throw new Error('Someone else is changing the same data right now — please try again.');
+  }
+  const chunksOf = (n) => Object.keys(MEM).filter((k) => (n === 'bills' ? k.startsWith('bills/') : k === n));
   const DB = {
     async all(n) {
-      if (!S.cloud) return [...MEM[n].values()].map((r) => Object.assign({}, r));
-      const [t, k] = T[n]; const out = []; const step = 1000;
-      for (let i = 0; ; i += step) { const { data, error } = await S.sb.from(t).select('*').order(k).range(i, i + step - 1); if (error) throw error; out.push(...data); if (data.length < step) break; }
-      return out;
+      if (S.cloud) {
+        const keys = n === 'bills' ? (await API.json('list?prefix=bills/')).blobs.map((x) => x.key) : [n];
+        for (let i = 0; i < keys.length; i += 4) await Promise.all(keys.slice(i, i + 4).map(fetchChunk));
+        if (n === 'bills') for (const k of chunksOf('bills')) if (!keys.includes(k)) delete MEM[k];
+      } else if (!MEM[n] && n !== 'bills') await fetchChunk(n);
+      return chunksOf(n).flatMap((k) => [...MEM[k].rows.values()]).map((r) => Object.assign({}, r));
     },
     async upsert(n, rows, onProgress) {
-      const [t, k] = T[n];
-      if (!S.cloud) { rows.forEach((r) => { const o = Object.assign({}, r); if (k === 'id' && o.id == null) o.id = memSeq++; MEM[n].set(o[k], Object.assign(MEM[n].get(o[k]) || {}, o)); }); return; }
-      for (let i = 0; i < rows.length; i += 500) { const { error } = await S.sb.from(t).upsert(rows.slice(i, i + 500), { onConflict: k }); if (error) throw error; onProgress && onProgress(Math.min(1, (i + 500) / rows.length)); }
+      const pk = T[n]; const groups = new Map();
+      rows.forEach((r) => { const ck = chunkOf(n, r); if (!groups.has(ck)) groups.set(ck, []); groups.get(ck).push(r); });
+      let i = 0;
+      for (const [ck, list] of groups) { await saveChunk(ck, (m) => list.forEach((r) => m.set(r[pk], Object.assign({}, m.get(r[pk]) || {}, r)))); onProgress && onProgress(++i / groups.size); }
     },
-    async insert(n, row) {
-      const [t, k] = T[n];
-      if (!S.cloud) { const o = Object.assign({ id: memSeq++, created_at: new Date().toISOString(), uploaded_at: new Date().toISOString() }, row); MEM[n].set(o[k], o); return o; }
-      const { data, error } = await S.sb.from(t).insert(row).select().single(); if (error) throw error; return data;
-    },
-    async update(n, key, patch) {
-      const [t, k] = T[n];
-      if (!S.cloud) { const o = MEM[n].get(key); if (o) Object.assign(o, patch); return; }
-      const { error } = await S.sb.from(t).update(patch).eq(k, key); if (error) throw error;
-    },
+    async insert(n, row) { const o = Object.assign({ id: Date.now() * 100 + Math.floor(Math.random() * 100), created_at: new Date().toISOString(), uploaded_at: new Date().toISOString() }, row); await DB.upsert(n, [o]); return o; },
+    async update(n, key, patch) { for (const ck of chunksOf(n)) if (MEM[ck].rows.has(key)) await saveChunk(ck, (m) => { if (m.has(key)) m.set(key, Object.assign({}, m.get(key), patch)); }); },
     async delWhere(n, col, val) {
-      const [t] = T[n];
-      if (!S.cloud) { for (const [k, r] of [...MEM[n]]) if (r[col] === val) MEM[n].delete(k); return; }
-      const { error } = await S.sb.from(t).delete().eq(col, val); if (error) throw error;
+      for (const ck of chunksOf(n)) if ([...MEM[ck].rows.values()].some((r) => r[col] === val)) await saveChunk(ck, (m) => { for (const [k, r] of [...m]) if (r[col] === val) m.delete(k); });
     },
   };
   async function loadData() {
@@ -392,7 +419,7 @@
       try { if (S.editManual && S.editManual.id) { await DB.update('manual', S.editManual.id, row); } else { row.created_by = S.user ? S.user.email : 'demo'; await DB.insert('manual', row); } S.editManual = null; toast('Saved'); await loadData(); } catch (er) { $('#mErr').textContent = er.message || String(er); }
     };
     $$('[data-edit]').forEach((b) => (b.onclick = () => { S.editManual = S.manual.find((m) => String(m.id) === b.dataset.edit); renderManual(); window.scrollTo(0, 0); }));
-    $$('[data-mdel]').forEach((b) => (b.onclick = async () => { if (!confirm('Delete entry #' + b.dataset.mdel + '?')) return; try { await DB.delWhere('manual', 'id', S.cloud ? +b.dataset.mdel : S.manual.find((m) => String(m.id) === b.dataset.mdel).id); toast('Deleted'); await loadData(); } catch (er) { toast(er.message || String(er), 6000); } }));
+    $$('[data-mdel]').forEach((b) => (b.onclick = async () => { if (!confirm('Delete entry #' + b.dataset.mdel + '?')) return; try { await DB.delWhere('manual', 'id', S.manual.find((m) => String(m.id) === b.dataset.mdel).id); toast('Deleted'); await loadData(); } catch (er) { toast(er.message || String(er), 6000); } }));
     $('#mTpl').onclick = () => exportAoa([['Type', 'Store Code', 'Consumer No', 'Period From', 'Period To', 'Month', 'Amount', 'Units', 'Bill Link', 'Remarks'], ['LL bill', 'BLR_EXAMPLE_P01R0CC', '', '2026-11-01', '2026-12-01', '', 45000, 4200, 'https://…', 'Landlord invoice Nov'], ['FR reimbursement', 'NOD_EXAMPLE_N01R0FF', '', '', '', '2026-11', 30000, '', '', ''], ['Power NA', 'HYD_EXAMPLE_P01R0CC', '', '', '', '2026-11', '', '', '', 'On DG full month']], 'EB manual entries template');
     $('#xMan').onclick = () => exportAoa([['#', 'Type', 'Store Code', 'Store', 'Consumer No', 'Period From', 'Period To', 'Month', 'Amount', 'Units', 'Link', 'Remarks', 'By'], ...list.map((m) => [m.id, MTYPES[m.entry_type], m.store_code, nm(m.store_code), m.ca, m.period_from, m.period_to, m.month ? m.month.slice(0, 7) : '', m.amount, m.units, m.link, m.remarks, m.created_by])], 'EB manual entries');
     dropZone($('#mDrop'), $('#mFile'), handleManualFile);
@@ -658,7 +685,7 @@
         <div class="kpi"><div class="l">Bill months</div><div class="v" style="font-size:18px">${bm.length ? ML(bm[0].slice(0, 7)) + ' → ' + ML(bm[bm.length - 1].slice(0, 7)) : '–'}</div><div class="d">${inr(d.duplicates.length)} duplicate / revised bills</div></div>
         <div class="kpi"><div class="l">CA nos not in store master</div><div class="v">${inr(unm.size)}</div><div class="d">${S.meters.length ? 'add them in Store master' : 'upload store master first'}</div></div></div>
         ${p.missingColumns.length ? `<p class="err">Missing columns: ${p.missingColumns.map(esc).join(', ')}</p>` : ''}
-        <div class="row"><button class="btn primary" id="saveDump">${S.cloud ? 'Save to database & update' : 'Load into dashboard'}</button><button class="btn" id="cancelDump">Cancel</button><span class="small muted">Re-uploading the same bills is safe — they are overwritten, never added twice.</span></div>
+        <div class="row"><button class="btn primary" id="saveDump">${S.cloud ? 'Save & update dashboard' : 'Load into dashboard'}</button><button class="btn" id="cancelDump">Cancel</button><span class="small muted">Re-uploading the same bills is safe — they are overwritten, never added twice.</span></div>
         <div class="progress"><div id="upBar"></div></div>`;
       $('#cancelDump').onclick = () => { S.pending = null; box.innerHTML = ''; };
       $('#saveDump').onclick = async (e) => {
@@ -705,6 +732,9 @@
         <li><b>Multi-meter stores</b>: store days billed = best-covered meter; all meters’ bills added to actual.</li>
         <li><b>Total Amount Received</b> puts each whole bill in the month holding most of its days; <b>Actual</b> is the day-wise cost.</li>
         <li><b>Control total</b>: sum of months = sum of bills (Checks).</li></ol></div>
+      ${S.cloud ? `<div class="card"><h2>Users</h2>
+        <div class="grid2"><div><h3 style="margin-top:0">Change my password</h3><form id="pwForm" class="row" style="align-items:flex-end"><div class="field"><label>Current password</label><input id="pwCur" type="password" autocomplete="current-password" required></div><div class="field"><label>New password (8+ characters)</label><input id="pwNew" type="password" autocomplete="new-password" minlength="8" required></div><div class="field"><button class="btn primary">Change</button></div></form><div class="err" id="pwErr"></div></div>
+        ${S.user && S.user.role === 'admin' ? `<div><h3 style="margin-top:0">Add user / reset password</h3><form id="uForm" class="row" style="align-items:flex-end"><div class="field"><label>Email</label><input id="uEmail" type="email" required></div><div class="field"><label>Password (8+)</label><input id="uPw" type="text" minlength="8" required></div><div class="field"><label>Role</label><select id="uRole"><option value="user">User</option><option value="admin">Admin</option></select></div><div class="field"><button class="btn primary">Save user</button></div></form><div class="err" id="uErr"></div><div class="tablewrap" style="max-height:260px"><table><thead><tr><th>Email</th><th>Role</th><th>Added</th><th></th></tr></thead><tbody id="uList"><tr><td colspan="4" class="muted">Loading…</td></tr></tbody></table></div></div>` : '<div class="small muted">Only an admin can add or remove users.</div>'}</div></div>` : ''}
       <div class="card"><h2>Upload history</h2><div class="tablewrap"><table><thead><tr><th>When</th><th>File</th><th>By</th><th class="num">Rows</th><th class="num">Bills saved</th><th class="num">Amount</th><th></th></tr></thead><tbody>
         ${S.uploads.map((u) => `<tr><td>${esc(new Date(u.uploaded_at).toLocaleString('en-IN'))}</td><td>${esc(u.file_name)}</td><td>${esc(u.uploaded_by)}</td><td class="num">${inr(u.rows_read)}</td><td class="num">${inr(u.bills_saved)}</td><td class="num">${inr(u.total_amount)}</td><td><button class="btn sm danger" data-del="${u.id}">Delete</button></td></tr>`).join('') || '<tr><td colspan="7" class="muted">No uploads yet</td></tr>'}
       </tbody></table></div><p class="small muted">Delete removes the bills last saved by that upload.</p></div>`;
@@ -712,6 +742,14 @@
     dropZone($('#dumpDrop'), $('#dumpFile'), handleDump);
     $('#sApply').onclick = () => { S.settings = Object.assign({}, S.settings, { amountField: $('#sAmt').value, overlap: $('#sOv').value, newStoreAdd: +$('#sNew').value || 0, provisionScopes: $$('.sPs').filter((x) => x.checked).map((x) => x.value), frProrate: $('#sFrp').value === '1', fixRate: $('#sFix').value === '1', rateMin: +$('#sRmin').value, rateMax: +$('#sRmax').value, normalMin: +$('#sMin').value || 27, normalMax: +$('#sMax').value || 35 }); localStorage.setItem('eb_settings', JSON.stringify(S.settings)); recompute(); toast('Settings applied'); };
     $('#sReset').onclick = () => { S.settings = Object.assign({}, DEF_SETTINGS); localStorage.removeItem('eb_settings'); recompute(); };
+    if (S.cloud) {
+      $('#pwForm').onsubmit = async (e) => { e.preventDefault(); $('#pwErr').textContent = ''; try { const j = await API.json('password', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ current: $('#pwCur').value, next: $('#pwNew').value }) }); API.token = j.token; localStorage.setItem('eb_token', j.token); $('#pwCur').value = $('#pwNew').value = ''; toast('Password changed'); } catch (er) { $('#pwErr').textContent = er.message; } };
+      if ($('#uForm')) {
+        const loadUsers = async () => { try { const list = await API.json('users'); $('#uList').innerHTML = list.map((u) => `<tr><td>${esc(u.email)}</td><td>${esc(u.role)}</td><td class="small">${esc((u.created || '').slice(0, 10))}</td><td>${u.email === S.user.email ? '<span class="small muted">you</span>' : `<button class="btn sm danger" data-urm="${esc(u.email)}">Remove</button>`}</td></tr>`).join(''); $$('[data-urm]').forEach((b) => (b.onclick = async () => { if (!confirm('Remove ' + b.dataset.urm + '? They will be signed out.')) return; try { await API.json('users?email=' + encodeURIComponent(b.dataset.urm), { method: 'DELETE' }); loadUsers(); } catch (er) { $('#uErr').textContent = er.message; } })); } catch (er) { $('#uErr').textContent = er.message; } };
+        loadUsers();
+        $('#uForm').onsubmit = async (e) => { e.preventDefault(); $('#uErr').textContent = ''; try { await API.json('users', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: $('#uEmail').value, password: $('#uPw').value, role: $('#uRole').value }) }); toast('User saved — share the password with them'); $('#uEmail').value = $('#uPw').value = ''; loadUsers(); } catch (er) { $('#uErr').textContent = er.message; } };
+      }
+    }
     $$('[data-del]').forEach((b) => (b.onclick = async () => { const id = +b.dataset.del; const u = S.uploads.find((x) => x.id === id); const n = S.bills.filter((x) => x.upload_id === id).length; if (!confirm('Delete ' + inr(n) + ' bills last saved by “' + (u && u.file_name) + '”? This cannot be undone.')) return; try { await DB.delWhere('bills', 'upload_id', id); await DB.delWhere('uploads', 'id', id); toast('Upload deleted'); await loadData(); } catch (er) { toast('Delete failed: ' + (er.message || er), 6000); } }));
   }
 
@@ -895,26 +933,26 @@
   function exportAoa(aoa, name) { const ws = XLSX.utils.aoa_to_sheet(aoa); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Data'); XLSX.writeFile(wb, name.replace(/[^\w\- ]+/g, ' ').trim() + '.xlsx'); }
 
   // ---------- boot ----------
-  function showApp() { $('#login').classList.add('hidden'); $('#app').classList.remove('hidden'); $('#who').textContent = S.user ? S.user.email : ''; }
+  function showApp() { $('#login').classList.add('hidden'); $('#app').classList.remove('hidden'); $('#who').textContent = S.user ? S.user.email + (S.user.role === 'admin' ? ' · admin' : '') : ''; }
+  function signedOut(msg) { API.token = ''; localStorage.removeItem('eb_token'); S.user = null; $('#app').classList.add('hidden'); $('#login').classList.remove('hidden'); $('#loginErr').textContent = msg || ''; }
   async function boot() {
     $$('#tabs button').forEach((b) => (b.onclick = () => { S.tab = b.dataset.tab; render(); }));
     $('#goUpload').onclick = () => { S.tab = 'upload'; render(); };
     bindFilters();
+    let health = null;
+    if (!CFG.FORCE_DEMO) { try { const r = await fetch('/api/health', { cache: 'no-store' }); if (r.ok && /json/.test(r.headers.get('content-type') || '')) health = await r.json(); } catch (e) { /* no backend → demo */ } }
+    S.cloud = !!(health && health.ok);
     if (!S.cloud) { $('#demoBanner').classList.remove('hidden'); $('#logout').classList.add('hidden'); showApp(); loadData(); return; }
-    // On Netlify, go through the site's own /sb/ path (see netlify.toml) so blocked *.supabase.co is never called from the browser
-    const viaNetlify = CFG.ROUTE_VIA_NETLIFY !== false && location.protocol === 'https:' && !/^(localhost|127\.)/.test(location.hostname);
-    const sbUrl = viaNetlify ? location.origin + '/sb' : CFG.SUPABASE_URL;
-    S.sb = window.supabase.createClient(sbUrl, CFG.SUPABASE_ANON_KEY);
-    $('#loginErr').dataset.via = viaNetlify ? 'netlify' : 'direct';
+    if (!health.users) $('#loginErr').textContent = 'No users yet: add EB_ADMIN_EMAIL and EB_ADMIN_PASSWORD in Netlify → Site configuration → Environment variables, then redeploy.';
     $('#loginForm').onsubmit = async (e) => {
       e.preventDefault(); $('#loginErr').textContent = '';
-      const { data, error } = await S.sb.auth.signInWithPassword({ email: $('#em').value.trim(), password: $('#pw').value });
-      if (error) { $('#loginErr').textContent = /fetch|network|load failed/i.test(error.message) ? 'Cannot reach the database. ' + ($('#loginErr').dataset.via === 'netlify' ? 'Check the project address in netlify.toml and the keys in config.js.' : 'Supabase may be blocked on this network — open the site from its Netlify link.') : error.message; return; }
-      S.user = data.user; showApp(); loadData();
+      try { const j = await API.json('login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: $('#em').value.trim(), password: $('#pw').value }) });
+        API.token = j.token; localStorage.setItem('eb_token', j.token); S.user = { email: j.email, role: j.role }; $('#pw').value = ''; showApp(); loadData();
+      } catch (er) { $('#loginErr').textContent = er.message; }
     };
-    $('#logout').onclick = async () => { await S.sb.auth.signOut(); location.reload(); };
-    const { data } = await S.sb.auth.getSession();
-    if (data.session) { S.user = data.session.user; showApp(); loadData(); } else $('#login').classList.remove('hidden');
+    $('#logout').onclick = () => { signedOut(''); };
+    if (API.token) { try { S.user = await API.json('me'); showApp(); loadData(); return; } catch (e) { /* expired */ } }
+    $('#login').classList.remove('hidden');
   }
   boot();
   window.__EB = S;

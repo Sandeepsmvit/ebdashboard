@@ -1,14 +1,13 @@
 [build]
   publish = "."
+  command = ""
 
-# Supabase is blocked on many Indian networks, so the browser calls /sb/... on this site
-# and Netlify forwards it to Supabase from its own servers.
-# ▼ Replace YOUR-PROJECT-REF with your project's id (the part before .supabase.co in the Project URL).
-[[redirects]]
-  from = "/sb/*"
-  to = "https://YOUR-PROJECT-REF.supabase.co/:splat"
-  status = 200
-  force = true
+[build.environment]
+  NODE_VERSION = "22"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
 
 [[headers]]
   for = "/*"
