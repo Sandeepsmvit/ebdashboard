@@ -901,11 +901,15 @@
     $('#goUpload').onclick = () => { S.tab = 'upload'; render(); };
     bindFilters();
     if (!S.cloud) { $('#demoBanner').classList.remove('hidden'); $('#logout').classList.add('hidden'); showApp(); loadData(); return; }
-    S.sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+    // On Netlify, go through the site's own /sb/ path (see netlify.toml) so blocked *.supabase.co is never called from the browser
+    const viaNetlify = CFG.ROUTE_VIA_NETLIFY !== false && location.protocol === 'https:' && !/^(localhost|127\.)/.test(location.hostname);
+    const sbUrl = viaNetlify ? location.origin + '/sb' : CFG.SUPABASE_URL;
+    S.sb = window.supabase.createClient(sbUrl, CFG.SUPABASE_ANON_KEY);
+    $('#loginErr').dataset.via = viaNetlify ? 'netlify' : 'direct';
     $('#loginForm').onsubmit = async (e) => {
       e.preventDefault(); $('#loginErr').textContent = '';
       const { data, error } = await S.sb.auth.signInWithPassword({ email: $('#em').value.trim(), password: $('#pw').value });
-      if (error) { $('#loginErr').textContent = error.message; return; }
+      if (error) { $('#loginErr').textContent = /fetch|network|load failed/i.test(error.message) ? 'Cannot reach the database. ' + ($('#loginErr').dataset.via === 'netlify' ? 'Check the project address in netlify.toml and the keys in config.js.' : 'Supabase may be blocked on this network — open the site from its Netlify link.') : error.message; return; }
       S.user = data.user; showApp(); loadData();
     };
     $('#logout').onclick = async () => { await S.sb.auth.signOut(); location.reload(); };

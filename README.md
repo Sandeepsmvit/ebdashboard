@@ -29,6 +29,12 @@ window.EB_CONFIG = {
 ```
 The anon key is meant to be public — the database only answers signed-in users (row level security in the SQL).
 
+### 2b. Supabase blocked on your network?
+Many Indian networks (Jio, Airtel, ACT, some office firewalls) block `*.supabase.co`. The site never calls it from the browser: it calls `/sb/…` on your Netlify site and Netlify forwards it (see `netlify.toml`). So:
+- In `netlify.toml`, replace `YOUR-PROJECT-REF` with your project id (the part before `.supabase.co`).
+- Users only need the Netlify link to work.
+- For the one-time Supabase setup (steps 1–5), if supabase.com won't open, use mobile hotspot / home Wi-Fi, or set DNS to 1.1.1.1.
+
 ### 3. Netlify (hosting)
 Easiest: https://app.netlify.com/drop → drag the whole **site folder** (the one with `index.html`) onto the page. You get a link like `https://something.netlify.app`.
 Rename it under *Site configuration → Change site name*. To update later, open the site → **Deploys** → drag the folder again.
