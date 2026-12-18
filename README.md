@@ -18,7 +18,7 @@ Upload the TWD **Bill Download** dump (.xlsx) → bills are matched to stores by
    Then *Deploys* → *Trigger deploy* → *Deploy site* so it picks them up.
 4. **Rename the link** — *Site configuration* → *Change site name* (e.g. `zepto-eb-dashboard` → `https://zepto-eb-dashboard.netlify.app`).
 5. **Sign in** with that email + password. Go to *Upload & settings* → **Change my password**, then **Add user** for each colleague (email + temporary password, role User or Admin).
-6. **Load data** — *Store master* → *Bulk update from Excel* (RAW EB or `Store master from RAW EB.xlsx`), then *Upload & settings* → drop the BillDetails dump → *Save*.
+6. **Load data** — *Store master* → *Bulk update from Excel* → drop the **Store RAW** file (the 28 store columns, .xlsx / .csv / tab-separated .txt — `Store RAW dump.xlsx` is ready), then *Upload & settings* → drop the BillDetails dump → *Save*. *Download Store RAW dump* gives the same 28 columns (+ EB Scope) back for editing.
 
 Every push to `main` on GitHub redeploys the site automatically; the data stays.
 

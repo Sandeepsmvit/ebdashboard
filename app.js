@@ -456,15 +456,23 @@
   const SF = [
     ['region', 'Region', 's', ['region'], ''], ['city', 'City', 's', ['city'], ''], ['store_name', 'Store Name', 's', ['storename'], ''], ['store_code', 'Store Code', 's', ['storecode'], ''],
     ['project_code', 'Project Code', 's', ['projectcode'], ''], ['launch_date', 'Launch date', 's', ['launchdate'], 'date'], ['launch_month', 'Launch Month', 's', ['launchmonth'], 'month'],
-    ['closed_date', 'Closed date', 's', ['closeddate'], 'date'], ['ownership', 'Store owned by/Franchise/inhouse', 's', ['storeownedbyfranchiseinhouse', 'storeownedby', 'ownership'], ''],
-    ['store_type', 'Store Type', 's', ['storetype'], ''], ['colocation', 'Standalone Co-located', 's', ['standalonecolocated', 'standaloneorcolocated', 'colocation'], ''], ['meter_count', 'Meter count', 's', ['metercount'], 'num'],
+    ['closed_date', 'Closed date', 's', ['closeddate'], 'date'], ['closed_month', 'Closed Month', 's', ['closedmonth'], 'month'],
+    ['raw_status', 'Store status', 's', ['storestatus'], ''], ['status', 'Store Final Status', 's', ['storefinalstatus', 'storestatus'], ''],
+    ['ownership', 'Store owned by/Franchise/inhouse', 's', ['storeownedbyfranchiseinhouse', 'storeownedby', 'ownership'], ''],
+    ['store_type', 'Store Type', 's', ['storetype'], ''], ['colocation', 'Standalone Co-located', 's', ['standalonecolocated', 'standaloneorcolocated', 'colocation'], ''],
+    ['cafe', 'Cafe (Yes/No)', 's', ['cafeyesno', 'cafe'], ''], ['cafe_status', 'Cafe Status', 's', ['cafestatus'], ''], ['cafe_launch_month', 'Cafe Launch month', 's', ['cafelaunchmonth'], 'month'], ['cafe_closure_month', 'Cafe Closure Month', 's', ['cafeclosuremonth'], 'month'],
+    ['pharma', 'Pharma (Yes/No)', 's', ['pharmayesno', 'pharma'], ''], ['pharma_status', 'Pharma Status', 's', ['pharmastatus'], ''],
+    ['meter_count', 'Meter count', 's', ['metercount'], 'num'],
     ['cycle', 'Cycle', 'm', ['cycle', 'billingcycle'], ''], ['eb_board', 'EB Board Name / Landlord Name', 'm', ['ebboardnamelandlordname', 'ebboardname', 'boardname', 'landlordname'], ''],
     ['billing_unit', 'Billing done in KWH/KVAH', 'm', ['billingdoneinkwhkvah', 'billingunit'], ''], ['ca', 'Consumer No.', 'm', ['consumerno', 'consumernos', 'consumerid', 'consumernumber', 'cano'], 'ca'],
     ['mf', 'MF', 'm', ['mf', 'multiplyingfactor'], 'num'], ['load_agreement', 'Load As per Agreement', 'm', ['loadasperagreement'], ''], ['sanctioned_load', 'Sanctioned Load', 'm', ['sanctionedload'], ''],
-    ['status', 'Store Status', 's', ['storefinalstatus', 'storestatus'], ''], ['eb_scope', 'EB Scope', 's', ['ebscope'], ''], ['status_since', 'Status Since', 's', ['statussince'], 'date'],
+    ['eb_scope', 'EB Scope', 's', ['ebscope'], ''], ['status_since', 'Status Since', 's', ['statussince'], 'date'],
     ['fr_amount', 'FR Monthly Amount', 's', ['frmonthlyamount', 'framount'], 'num'], ['remarks', 'Remarks', 's', ['remarks'], ''],
   ];
-  const STORE_KEYS = ['store_code', 'store_name', 'region', 'city', 'project_code', 'status', 'status_since', 'eb_scope', 'store_type', 'ownership', 'colocation', 'launch_date', 'launch_month', 'closed_date', 'meter_count', 'fr_amount', 'remarks'];
+  const SF_MAIN = 28; // the 28 RAW EB store columns; the rest are optional extras
+  // a consumer no. has digits and only letters / digits / dashes (landlord names, “LL reimbursement”, “Common for DH&SS” are not)
+  const isCaNo = (x) => x.length >= 3 && /\d/.test(x) && /^[A-Za-z0-9-]+$/.test(x) && (x.match(/\d/g) || []).length >= x.length / 2;
+  const STORE_KEYS = ['store_code', 'store_name', 'region', 'city', 'project_code', 'status', 'raw_status', 'status_since', 'eb_scope', 'store_type', 'ownership', 'colocation', 'launch_date', 'launch_month', 'closed_date', 'closed_month', 'cafe', 'cafe_status', 'cafe_launch_month', 'cafe_closure_month', 'pharma', 'pharma_status', 'meter_count', 'fr_amount', 'remarks'];
   const METER_KEYS = ['ca', 'ca_raw', 'store_code', 'cycle', 'eb_board', 'billing_unit', 'mf', 'load_agreement', 'sanctioned_load'];
   const pick = (o, keys) => { const r = {}; keys.forEach((k) => (r[k] = o[k] === undefined || o[k] === '' ? null : o[k])); return r; };
   const metersOf = (sc) => S.meters.filter((m) => m.store_code === sc);
@@ -473,7 +481,7 @@
     const out = [SF.map((f) => f[1])];
     for (const s of list || S.stores) {
       const ms = metersOf(s.store_code); const rows = ms.length ? ms : [{}];
-      for (const m of rows) out.push(SF.map(([k, , lvl]) => { const v = k === 'ca' ? m.ca_raw || m.ca : lvl === 'm' ? m[k] : k === 'launch_month' ? (s.launch_month ? ML(String(s.launch_month).slice(0, 7)) : '') : s[k]; return v == null ? '' : v; }));
+      for (const m of rows) out.push(SF.map(([k, , lvl, , type]) => { const v = k === 'ca' ? m.ca_raw || m.ca : lvl === 'm' ? m[k] : type === 'month' ? (s[k] ? ML(String(s[k]).slice(0, 7)) : '') : type === 'date' ? (s[k] ? E.fmtDate(E.fromIso(s[k])) : '') : s[k]; return v == null ? '' : v; }));
     }
     return out;
   }
@@ -482,17 +490,17 @@
     const cnt = {}; list.forEach((s) => { const k = E.normStatus(s.status); cnt[k] = (cnt[k] || 0) + 1; });
     $('#tab-stores').innerHTML = `<div class="card"><div class="row"><div><h2>Store master · ${inr(list.length)} stores · ${inr(list.reduce((n, s) => n + (S.C.meterCount.get(s.store_code) || 0), 0))} consumer nos</h2><p class="sub">${Object.entries(cnt).map(([k, v]) => esc(k) + ' ' + inr(v)).join(' · ')}. Click a store to edit. Launch / closed dates drive the month-wise status.</p></div><div class="spacer"></div>
       <button class="btn primary" id="sAdd">+ Add store</button></div></div>
-      <div class="card"><h2>Bulk update from Excel</h2><p class="sub">One row per consumer no. (like RAW EB). Columns: ${SF.slice(0, 19).map((f) => esc(f[1])).join(', ')} — plus optional Store Status, EB Scope, Status Since, FR Monthly Amount, Remarks. Rows are matched on <b>Store Code</b>; only the columns in your file are changed, <b>blank cells leave the old value</b>. New store codes are added. Your RAW EB sheet also works as it is.</p>
-        <div class="row"><button class="btn" id="sTpl">Download blank template</button><button class="btn" id="xStores">Download current store master (edit & re-upload)</button></div>
-        <div class="drop" id="sDrop" style="margin-top:12px"><b>Drop the filled Excel</b> or click to choose</div><input type="file" id="storeFile" accept=".xlsx,.xls,.csv" class="hidden"><div id="storeResult"></div></div>
-      <div class="card"><div class="tablewrap"><table id="tStores"><thead><tr><th>Store</th><th>Project code</th><th>Region</th><th>City</th><th>Status</th><th>EB scope</th><th>Store type</th><th>Owned by</th><th>Standalone / Co-located</th><th>Launch</th><th>Closed</th><th class="num">Meters</th><th>Consumer nos</th><th class="num">FR / month</th></tr></thead><tbody>
-      ${list.slice(0, 3000).map((s) => { const n = S.C.meterCount.get(s.store_code) || 0; const bad = s.meter_count != null && s.meter_count !== '' && +s.meter_count !== n; return `<tr data-sc="${esc(s.store_code)}" style="cursor:pointer"><td>${esc(s.store_name)}<div class="small muted">${esc(s.store_code)}</div></td><td class="small">${esc(s.project_code || '')}</td><td>${esc(s.region)}</td><td>${esc(s.city)}</td><td>${esc(E.normStatus(s.status))}${s.status_since ? `<div class="small muted">since ${fd(s.status_since)}</div>` : ''}</td><td>${esc(E.normScope(s.eb_scope))}</td><td>${esc(s.store_type)}</td><td>${esc(s.ownership || '')}</td><td class="small">${esc(s.colocation || '')}</td><td class="small">${fd(s.launch_date)}</td><td class="small">${fd(s.closed_date)}</td><td class="num${bad ? ' partial' : ''}" title="${bad ? 'Meter count says ' + s.meter_count + ' but ' + n + ' consumer nos are listed' : ''}">${inr(n)}${bad ? ' / ' + esc(s.meter_count) : ''}</td><td class="small">${esc((S.C.casOf.get(s.store_code) || []).join(', '))}</td><td class="num">${s.fr_amount ? inr(s.fr_amount) : ''}</td></tr>`; }).join('') || '<tr><td colspan="14" class="muted">No stores — use bulk update or + Add store.</td></tr>'}
+      <div class="card"><h2>Bulk update from Excel</h2><p class="sub">One row per consumer no. (like RAW EB). Columns: the 28 RAW EB store columns (${SF.slice(0, SF_MAIN).map((f) => esc(f[1])).join(', ')}) — plus optional EB Scope, Status Since, FR Monthly Amount, Remarks. Excel, CSV or tab-separated .txt. Rows are matched on <b>Store Code</b>; only the columns in your file are changed, <b>blank cells leave the old value</b>. New store codes are added. Your RAW EB sheet also works as it is.</p>
+        <div class="row"><button class="btn" id="sTpl">Download blank template</button><button class="btn" id="xStores">Download Store RAW dump (all columns — edit & re-upload)</button></div>
+        <div class="drop" id="sDrop" style="margin-top:12px"><b>Drop the filled Excel</b> or click to choose</div><input type="file" id="storeFile" accept=".xlsx,.xls,.csv,.txt,.tsv" class="hidden"><div id="storeResult"></div></div>
+      <div class="card"><div class="tablewrap"><table id="tStores"><thead><tr><th>Store</th><th>Project code</th><th>Region</th><th>City</th><th>Status</th><th>EB scope</th><th>Store type</th><th>Owned by</th><th>Standalone / Co-located</th><th>Cafe / Pharma</th><th>Launch</th><th>Closed</th><th class="num">Meters</th><th>Consumer nos</th><th class="num">FR / month</th></tr></thead><tbody>
+      ${list.slice(0, 3000).map((s) => { const n = S.C.meterCount.get(s.store_code) || 0; const bad = s.meter_count != null && s.meter_count !== '' && +s.meter_count !== n; return `<tr data-sc="${esc(s.store_code)}" style="cursor:pointer"><td>${esc(s.store_name)}<div class="small muted">${esc(s.store_code)}</div></td><td class="small">${esc(s.project_code || '')}</td><td>${esc(s.region)}</td><td>${esc(s.city)}</td><td>${esc(E.normStatus(s.status))}${s.status_since ? `<div class="small muted">since ${fd(s.status_since)}</div>` : ''}</td><td>${esc(E.normScope(s.eb_scope))}</td><td>${esc(s.store_type)}</td><td>${esc(s.ownership || '')}</td><td class="small">${esc(s.colocation || '')}</td><td class="small">${esc([s.cafe && /^y/i.test(s.cafe) ? 'Cafe' + (s.cafe_status ? ' (' + s.cafe_status + ')' : '') : '', s.pharma && /^y/i.test(s.pharma) ? 'Pharma' + (s.pharma_status ? ' (' + s.pharma_status + ')' : '') : ''].filter(Boolean).join(', '))}</td><td class="small">${fd(s.launch_date)}</td><td class="small">${fd(s.closed_date)}</td><td class="num${bad ? ' partial' : ''}" title="${bad ? 'Meter count says ' + s.meter_count + ' but ' + n + ' consumer nos are listed' : ''}">${inr(n)}${bad ? ' / ' + esc(s.meter_count) : ''}</td><td class="small">${esc((S.C.casOf.get(s.store_code) || []).join(', '))}</td><td class="num">${s.fr_amount ? inr(s.fr_amount) : ''}</td></tr>`; }).join('') || '<tr><td colspan="15" class="muted">No stores — use bulk update or + Add store.</td></tr>'}
       </tbody></table></div></div>`;
     $('#sAdd').onclick = () => editStore(null);
     dropZone($('#sDrop'), $('#storeFile'), handleStores);
     $$('#tStores tbody tr').forEach((tr) => (tr.onclick = () => editStore(tr.dataset.sc)));
     $('#sTpl').onclick = () => exportBook([['Store master', [SF.map((f) => f[1]), ['South 1', 'Bengaluru', 'BLR-Example', 'BLR_EXAMPL_P01R0CC', 'PRJ-001', '2026-12-01', 'Dec-26', '', 'COCO', 'DH+Cafe', 'Standalone', 1, 'Monthly', 'BESCOM', 'KWH', '1234567890', 1, '30 KW', '34 KW', 'Live', 'Zepto', '', '', '']]]], 'EB store master template');
-    $('#xStores').onclick = () => exportBook([['Store master', storeMasterAoa()]], 'EB store master');
+    $('#xStores').onclick = () => exportBook([['Store RAW', storeMasterAoa()]], 'Store RAW dump ' + todayIso());
   }
   function editStore(sc) {
     const s = sc ? S.stores.find((x) => x.store_code === sc) : { status: 'Live', eb_scope: 'Zepto' };
@@ -513,6 +521,13 @@
         <div class="field"><label>Store type</label><input id="sType" list="typeList" value="${esc(s.store_type || '')}"><datalist id="typeList">${types.map((r) => `<option value="${esc(r)}">`).join('')}</datalist></div>
         <div class="field"><label>Store owned by / Franchise / inhouse</label><input id="sOwn" list="ownList" value="${esc(s.ownership || '')}"><datalist id="ownList"><option value="COCO"><option value="COFO"><option value="FOFO"><option value="Inhouse"></datalist></div>
         <div class="field"><label>Standalone / Co-located</label><select id="sColo">${['', 'Standalone', 'Co-located'].map((v) => `<option${String(s.colocation || '').toLowerCase() === v.toLowerCase() ? ' selected' : ''}>${v}</option>`).join('')}</select></div>
+        <div class="field"><label>Store status (as in RAW, e.g. Launched / Relocated)</label><input id="sRaw" value="${esc(s.raw_status || '')}"></div>
+        <div class="field"><label>Cafe (Yes/No)</label><select id="sCafe">${['', 'Yes', 'No'].map((v) => `<option${String(s.cafe || '').toLowerCase() === v.toLowerCase() ? ' selected' : ''}>${v}</option>`).join('')}</select></div>
+        <div class="field"><label>Cafe status</label><input id="sCafeSt" list="stList" value="${esc(s.cafe_status || '')}"><datalist id="stList"><option value="Active"><option value="Discontinued"><option value="Temp Closed"></datalist></div>
+        <div class="field"><label>Cafe launch month</label><input id="sCafeL" type="month" value="${esc((s.cafe_launch_month || '').slice(0, 7))}"></div>
+        <div class="field"><label>Cafe closure month</label><input id="sCafeC" type="month" value="${esc((s.cafe_closure_month || '').slice(0, 7))}"></div>
+        <div class="field"><label>Pharma (Yes/No)</label><select id="sPh">${['', 'Yes', 'No'].map((v) => `<option${String(s.pharma || '').toLowerCase() === v.toLowerCase() ? ' selected' : ''}>${v}</option>`).join('')}</select></div>
+        <div class="field"><label>Pharma status</label><input id="sPhSt" list="stList" value="${esc(s.pharma_status || '')}"></div>
         <div class="field"><label>Launch date</label><input id="sLaunch" type="date" value="${esc(s.launch_date || '')}"></div>
         <div class="field"><label>Closed date</label><input id="sClosed" type="date" value="${esc(s.closed_date || '')}"></div>
         <div class="field"><label>Meter count (as per records)</label><input id="sMc" type="number" value="${esc(s.meter_count == null ? '' : s.meter_count)}"></div>
@@ -527,10 +542,10 @@
     bindDel(); $('#mAdd').onclick = () => { $('#mTbl tbody').insertAdjacentHTML('beforeend', mRow({})); bindDel(); };
     $('#sForm').onsubmit = async (ev) => {
       ev.preventDefault();
-      const row = { store_code: $('#sCode').value.trim(), store_name: $('#sName').value.trim(), project_code: $('#sProj').value.trim() || null, region: normRegion($('#sRegion').value), city: $('#sCity').value.trim(), status: $('#sStatus').value, status_since: $('#sSince').value || null, eb_scope: $('#sScope').value, store_type: $('#sType').value.trim(), ownership: $('#sOwn').value.trim(), colocation: $('#sColo').value || null, launch_date: $('#sLaunch').value || null, launch_month: $('#sLaunch').value ? $('#sLaunch').value.slice(0, 7) + '-01' : (s.launch_month || null), closed_date: $('#sClosed').value || null, meter_count: $('#sMc').value === '' ? null : +$('#sMc').value, fr_amount: +$('#sFr').value || null, remarks: $('#sRem').value.trim() || null };
+      const row = { store_code: $('#sCode').value.trim(), store_name: $('#sName').value.trim(), project_code: $('#sProj').value.trim() || null, region: normRegion($('#sRegion').value), city: $('#sCity').value.trim(), status: $('#sStatus').value, status_since: $('#sSince').value || null, eb_scope: $('#sScope').value, store_type: $('#sType').value.trim(), ownership: $('#sOwn').value.trim(), colocation: $('#sColo').value || null, launch_date: $('#sLaunch').value || null, launch_month: $('#sLaunch').value ? $('#sLaunch').value.slice(0, 7) + '-01' : (s.launch_month || null), closed_date: $('#sClosed').value || null, closed_month: $('#sClosed').value ? $('#sClosed').value.slice(0, 7) + '-01' : (s.closed_month || null), raw_status: $('#sRaw').value.trim() || null, cafe: $('#sCafe').value || null, cafe_status: $('#sCafeSt').value.trim() || null, cafe_launch_month: $('#sCafeL').value ? $('#sCafeL').value + '-01' : null, cafe_closure_month: $('#sCafeC').value ? $('#sCafeC').value + '-01' : null, pharma: $('#sPh').value || null, pharma_status: $('#sPhSt').value.trim() || null, meter_count: $('#sMc').value === '' ? null : +$('#sMc').value, fr_amount: +$('#sFr').value || null, remarks: $('#sRem').value.trim() || null };
       if (!sc && S.stores.some((x) => x.store_code === row.store_code)) { $('#sErr').textContent = 'Store code already exists.'; return; }
       if (row.status === 'Perm. Closed' && !row.closed_date) { $('#sErr').textContent = 'Please add the closed date for a closed store (needed for month-wise status).'; return; }
-      const meters = $$('#mTbl tbody tr').map((tr) => { const raw = E.cleanCA($('.mCa', tr).value); return raw.length >= 3 ? { ca: E.caMatchKey(raw), ca_raw: raw, store_code: row.store_code, eb_board: $('.mBoard', tr).value.trim() || null, billing_unit: $('.mUnit', tr).value || null, mf: $('.mMf', tr).value === '' ? null : +$('.mMf', tr).value, load_agreement: $('.mLoad', tr).value.trim() || null, sanctioned_load: $('.mSanc', tr).value.trim() || null, cycle: $('.mCyc', tr).value.trim() || null } : null; }).filter(Boolean);
+      const meters = $$('#mTbl tbody tr').map((tr) => { const raw = E.cleanCA($('.mCa', tr).value); return isCaNo(raw) ? { ca: E.caMatchKey(raw), ca_raw: raw, store_code: row.store_code, eb_board: $('.mBoard', tr).value.trim() || null, billing_unit: $('.mUnit', tr).value || null, mf: $('.mMf', tr).value === '' ? null : +$('.mMf', tr).value, load_agreement: $('.mLoad', tr).value.trim() || null, sanctioned_load: $('.mSanc', tr).value.trim() || null, cycle: $('.mCyc', tr).value.trim() || null } : null; }).filter(Boolean);
       const moved = meters.filter((m) => { const o = S.meters.find((x) => x.ca === m.ca); return o && o.store_code !== row.store_code; }).map((m) => m.ca_raw);
       if (moved.length && !confirm('These consumer nos are on another store and will move here: ' + moved.join(', ') + '. Continue?')) return;
       try {
@@ -545,9 +560,11 @@
   async function handleStores(file) {
     const box = $('#storeResult'); box.innerHTML = '<p class="muted">Reading…</p>';
     try {
-      const rows = sheetWithHeader(await readWorkbook(file), ['storecode']); if (!rows || !rows.length) { box.innerHTML = '<p class="err">Need a “Store Code” column.</p>'; return; }
+      const wbk = /\.(txt|tsv)$/i.test(file.name) ? XLSX.read(await file.text(), { type: 'string', raw: true, FS: '\t' }) : await readWorkbook(file);
+      const rows = sheetWithHeader(wbk, ['storecode']); if (!rows || !rows.length) { box.innerHTML = '<p class="err">Need a “Store Code” column.</p>'; return; }
       const hs = Object.keys(rows[0]); const nh = hs.map(E.norm); const H = {};
       for (const [k, , , al] of SF) for (const a of al) { const i = nh.indexOf(a); if (i >= 0 && !H[k]) { H[k] = hs[i]; break; } }
+      if (H.status && H.raw_status && H.status === H.raw_status && nh.includes('storefinalstatus')) H.status = hs[nh.indexOf('storefinalstatus')];
       const today = todayIso(); const txt = (v) => (v == null ? '' : v instanceof Date ? E.iso(E.parseDate(v)) : String(v).trim());
       const conv = (k, type, v) => {
         if (v == null || v === '') return undefined;
@@ -559,17 +576,31 @@
         if (k === 'billing_unit') return /kvah/i.test(t) ? 'KVAH' : /kwh/i.test(t) ? 'KWH' : t;
         return t;
       };
-      const sp = new Map(), mp = new Map(); let noCode = 0; const badDates = [];
+      const sp = new Map(), mp = new Map(); let noCode = 0; const badDates = []; const notCa = [];
+      const liveRank = (code) => { const p = sp.get(code) || {}; const o = S.stores.find((x) => x.store_code === code) || {}; const st = E.normStatus(p.status || o.status || p.raw_status || ''); return st === 'Live' ? 2 : st === 'Perm. Closed' ? 0 : 1; };
       rows.forEach((r, i) => {
         const code = txt(r[H.store_code]); if (!code) { if (Object.values(r).some((v) => v != null && v !== '')) noCode++; return; }
         const p = sp.get(code) || {};
         for (const [k, , lvl, , type] of SF) { if (lvl !== 's' || !H[k] || k === 'store_code') continue; const raw = r[H[k]]; const v = conv(k, type, raw); if (v === undefined) { if ((type === 'date' || type === 'month') && raw != null && String(raw).trim()) badDates.push('Row ' + (i + 2) + ' ' + SF.find((f) => f[0] === k)[1] + ': “' + raw + '”'); continue; } if (p[k] === undefined) p[k] = v; }
+        // 8/6/2025: day/month order unclear → use the Launch Month / Closed Month column to decide
+        for (const [dk, mk] of [['launch_date', 'launch_month'], ['closed_date', 'closed_month']]) {
+          const raw = H[dk] ? String(r[H[dk]] == null ? '' : r[H[dk]]) : ''; const mm = /^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/.exec(raw.trim());
+          if (mm && p[dk] && p[mk] && p[dk].slice(0, 7) !== p[mk].slice(0, 7)) { const y = +mm[3] < 100 ? 2000 + +mm[3] : +mm[3]; const alt = E.iso(E.parseDate(y + '-' + String(mm[1]).padStart(2, '0') + '-' + String(mm[2]).padStart(2, '0'))); if (alt && alt.slice(0, 7) === p[mk].slice(0, 7)) p[dk] = alt; }
+        }
+        if (p.status === undefined && p.raw_status) { const ns = E.normStatus(p.raw_status); if (STATUSES.includes(ns)) p.status = ns; }
         sp.set(code, p);
         if (H.ca) {
-          String(r[H.ca] == null ? '' : typeof r[H.ca] === 'number' ? Math.round(r[H.ca]) : r[H.ca]).split(/[\n,;]+/).map((x) => E.cleanCA(x)).filter((x) => x.length >= 3).forEach((raw) => {
+          const cell = String(r[H.ca] == null ? '' : typeof r[H.ca] === 'number' ? Math.round(r[H.ca]) : r[H.ca]).trim();
+          const toks = cell.split(/[\n,;\/|&]+/).map((x) => E.cleanCA(x)).filter(Boolean);
+          const good = toks.filter(isCaNo);
+          if (cell && !good.length && !/^[-–—0]*$/.test(cell)) notCa.push({ code, text: cell });
+          good.forEach((raw) => {
             const m = { ca: E.caMatchKey(raw), ca_raw: raw, store_code: code };
             for (const [k, , lvl, , type] of SF) { if (lvl !== 'm' || k === 'ca' || !H[k]) continue; const v = conv(k, type, r[H[k]]); if (v !== undefined) m[k] = v; }
-            mp.set(m.ca, Object.assign(mp.get(m.ca) || {}, m));
+            const prev = mp.get(m.ca);
+            // same consumer no. under two stores (relocation): keep it on the live store
+            if (prev && prev.store_code !== code && liveRank(prev.store_code) > liveRank(code)) return;
+            mp.set(m.ca, Object.assign(prev && prev.store_code === code ? prev : {}, m));
           });
         }
       });
@@ -589,12 +620,13 @@
       const metersOut = [...mp.values()].map((m) => { const o = oldM.get(m.ca); if (!o) mNew++; else if (o.store_code !== m.store_code) mMoved++; else mUpd++; return pick(Object.assign({}, o || {}, m), METER_KEYS); });
       const inFile = new Set(sp.keys()); const stale = H.ca ? S.meters.filter((m) => inFile.has(m.store_code) && !mp.has(m.ca)) : [];
       const mcBad = storesOut.filter((x) => { if (x.meter_count == null) return false; const n = metersOut.filter((m) => m.store_code === x.store_code).length + S.meters.filter((m) => m.store_code === x.store_code && !mp.has(m.ca)).length; return n !== +x.meter_count; }).length;
-      const found = SF.filter((f) => H[f[0]]).map((f) => f[1]); const missing = SF.slice(0, 19).filter((f) => !H[f[0]]).map((f) => f[1]);
+      const found = SF.filter((f) => H[f[0]]).map((f) => f[1]); const missing = SF.slice(0, SF_MAIN).filter((f) => !H[f[0]]).map((f) => f[1]);
       box.innerHTML = `<div class="card" style="background:var(--surface-2);margin-top:12px">
         <div class="kpis"><div class="kpi"><div class="l">Stores in file</div><div class="v">${inr(storesOut.length)}</div><div class="d">${inr(nNew)} new · ${inr(nUpd)} changed · ${inr(nSame)} no change</div></div>
         <div class="kpi"><div class="l">Consumer nos in file</div><div class="v">${inr(metersOut.length)}</div><div class="d">${inr(mNew)} new · ${inr(mMoved)} moved to another store · ${inr(mUpd)} updated</div></div>
         <div class="kpi"><div class="l">Notes</div><div class="v" style="font-size:16px">${inr(fromMonth)} launch dates taken from Launch Month</div><div class="d">${inr(autoClosed)} stores set to Perm. Closed from Closed date · ${inr(mcBad)} meter count ≠ consumer nos${noCode ? ' · ' + inr(noCode) + ' rows without Store Code skipped' : ''}</div></div></div>
         <p class="small">Columns used: ${found.map(esc).join(', ')}.${missing.length ? ` <span class="muted">Not in file (left unchanged): ${missing.map(esc).join(', ')}.</span>` : ''}</p>
+        ${notCa.length ? `<p class="small muted">${inr(notCa.length)} “Consumer No.” cells are not numbers (landlord names, notes) and were not saved as meters: ${notCa.slice(0, 6).map((x) => esc(x.code + ': ' + x.text)).join('; ')}${notCa.length > 6 ? '…' : ''}</p>` : ''}
         ${badDates.length ? `<p class="small err">${inr(badDates.length)} dates could not be read and were left unchanged: ${badDates.slice(0, 8).map(esc).join('; ')}${badDates.length > 8 ? '…' : ''}</p>` : ''}
         ${stale.length ? `<label class="small"><input type="checkbox" id="sStale"> Also remove ${inr(stale.length)} consumer nos that these stores have today but are not in the file</label>` : ''}
         <div class="row" style="margin-top:10px"><button class="btn primary" id="saveStores">Save to store master</button><button class="btn" id="cancelStores">Cancel</button><div class="progress" style="flex:1"><div id="stBar"></div></div></div></div>`;
@@ -823,12 +855,12 @@
 
   // ---------- downloads ----------
   function storeMonthAoa(months) {
-    const head = ['Month', 'Store', 'Store code', 'Project code', 'Region', 'City', 'Store type', 'Owned by', 'Standalone / Co-located', 'EB scope', 'Status', 'Bill status', 'Live days', 'Days billed', 'Actual ₹', 'Actual units', 'Estimated ₹', 'Estimate basis', 'FR ₹', 'Final ₹', 'Bills received ₹ (whole bills)', 'Units billed', 'No. of bills', 'ASD', 'Arrears', 'PF penalty', 'Late fee', 'Excess load', 'TOD', 'Consumer nos', 'Bill links'];
+    const head = ['Month', 'Store', 'Store code', 'Project code', 'Region', 'City', 'Store type', 'Owned by', 'Standalone / Co-located', 'Cafe', 'Pharma', 'EB scope', 'Status', 'Bill status', 'Live days', 'Days billed', 'Actual ₹', 'Actual units', 'Estimated ₹', 'Estimate basis', 'FR ₹', 'Final ₹', 'Bills received ₹ (whole bills)', 'Units billed', 'No. of bills', 'ASD', 'Arrears', 'PF penalty', 'Late fee', 'Excess load', 'TOD', 'Consumer nos', 'Bill links'];
     const out = [head];
     for (const m of months) for (const r of recsFor(m)) {
       if (r.status === 'Upcoming' || (r.status === 'Closed' && !r.actual)) continue; const s = storeOf(r.sc);
       const links = [...new Set(r.billKeys)].map((k) => S.C.byKey.get(k)).filter((b) => b && b.pdf_link).map((b) => b.pdf_link).join(' | ');
-      out.push([ML(m), s.store_name, s.unmapped ? '' : s.store_code, s.project_code || '', s.region, s.city, s.store_type, s.ownership || '', s.colocation || '', r.scope, r.status, r.billStatus, r.liveDays, r.covered, Math.round(r.actual), Math.round(r.units), Math.round(r.provision), r.provision ? r.missingDays + ' days × ' + r.avgBasis : '', Math.round(r.fr), Math.round(r.final), Math.round(r.received), Math.round(r.recUnits), r.nBills, Math.round(r.asd), Math.round(r.arrear), Math.round(r.pf), Math.round(r.late), Math.round(r.excess), Math.round(r.tod), (S.C.casOf.get(r.sc) || s.cas || []).join(', '), links]);
+      out.push([ML(m), s.store_name, s.unmapped ? '' : s.store_code, s.project_code || '', s.region, s.city, s.store_type, s.ownership || '', s.colocation || '', [s.cafe, s.cafe_status].filter(Boolean).join(' · '), [s.pharma, s.pharma_status].filter(Boolean).join(' · '), r.scope, r.status, r.billStatus, r.liveDays, r.covered, Math.round(r.actual), Math.round(r.units), Math.round(r.provision), r.provision ? r.missingDays + ' days × ' + r.avgBasis : '', Math.round(r.fr), Math.round(r.final), Math.round(r.received), Math.round(r.recUnits), r.nBills, Math.round(r.asd), Math.round(r.arrear), Math.round(r.pf), Math.round(r.late), Math.round(r.excess), Math.round(r.tod), (S.C.casOf.get(r.sc) || s.cas || []).join(', '), links]);
     }
     return out;
   }
@@ -861,7 +893,7 @@
         <div class="dl"><div><b>Store-month detail</b><div class="small muted">One row per store per month: status, bill status, actual, estimate, final, charges, bill links.</div></div><button class="btn" id="dlSm">Download</button></div>
         <div class="dl"><div><b>Store-month detail, one sheet per month</b><div class="small muted">Same as above, split into a sheet for every month.</div></div><button class="btn" id="dlSmEach">Download</button></div>
         <div class="dl"><div><b>All corrected bills</b><div class="small muted">Every bill (dump + manual): corrected period, amount used, units, charges, month split, PDF link.</div></div><button class="btn" id="dlBills">Download</button></div>
-        <div class="dl"><div><b>Store master</b> & <b>manual entries</b></div><div class="row"><button class="btn" id="dlSt">Store master</button><button class="btn" id="dlMan">Manual entries</button></div></div>
+        <div class="dl"><div><b>Store RAW dump</b> (all 28 store columns + EB scope, one row per consumer no.) & <b>manual entries</b></div><div class="row"><button class="btn" id="dlSt">Store RAW dump</button><button class="btn" id="dlMan">Manual entries</button></div></div>
       </div>
       <div class="card"><h2>One month</h2><div class="field" style="max-width:220px"><label>Month</label><select id="dlMonth">${all.map((m) => `<option value="${m}"${m === dm ? ' selected' : ''}>${ML(m)}${S.C.share[m] < 0.5 ? ' (bills pending)' : ''}</option>`).join('')}</select></div>
         <div class="dl"><div><b>Month pack</b><div class="small muted">Summary for the month, store-wise detail, bills touching the month with the amount & units that fall in it.</div></div><button class="btn primary" id="dlMon">Download</button></div>
@@ -870,12 +902,12 @@
       </div></div>`;
     const busy = (fn) => async (e) => { const b = e.target; const t = b.textContent; b.disabled = true; b.textContent = 'Preparing…'; await new Promise((r) => setTimeout(r, 30)); try { fn(); } finally { b.disabled = false; b.textContent = t; } };
     $('#dlMonth').onchange = (e) => (S.dlMonth = e.target.value);
-    $('#dlAll').onclick = busy(() => exportBook([['Monthly summary', summaryAoa(months)], ['Store status', statusAoa(months)], ['Store-month detail', storeMonthAoa(months)], ['Store x Month Final', pivotAoa(months, (r) => r && r.final, 'final')], ['Store x Month Actual', pivotAoa(months, (r) => r && r.actual)], ['Store x Month Units', pivotAoa(months, (r) => r && r.units)], ['Bills', billsAoa(months)], ['Manual entries', manualAoa()], ['Store master', storeMasterAoa()]], 'EB complete ' + tag));
+    $('#dlAll').onclick = busy(() => exportBook([['Monthly summary', summaryAoa(months)], ['Store status', statusAoa(months)], ['Store-month detail', storeMonthAoa(months)], ['Store x Month Final', pivotAoa(months, (r) => r && r.final, 'final')], ['Store x Month Actual', pivotAoa(months, (r) => r && r.actual)], ['Store x Month Units', pivotAoa(months, (r) => r && r.units)], ['Bills', billsAoa(months)], ['Manual entries', manualAoa()], ['Store RAW', storeMasterAoa()]], 'EB complete ' + tag));
     $('#dlSum').onclick = busy(() => exportBook([['Monthly summary', summaryAoa(months)], ['Store status', statusAoa(months)]], 'EB monthly summary ' + tag));
     $('#dlSm').onclick = busy(() => exportBook([['Store-month detail', storeMonthAoa(months)]], 'EB store-month detail ' + tag));
     $('#dlSmEach').onclick = busy(() => exportBook(months.map((m) => [ML(m), storeMonthAoa([m])]), 'EB store-month by month ' + tag));
     $('#dlBills').onclick = busy(() => exportBook([['Bills', billsAoa(months)]], 'EB corrected bills ' + tag));
-    $('#dlSt').onclick = busy(() => exportBook([['Store master', storeMasterAoa()]], 'EB store master'));
+    $('#dlSt').onclick = busy(() => exportBook([['Store RAW', storeMasterAoa()]], 'Store RAW dump ' + todayIso()));
     $('#dlMan').onclick = busy(() => exportBook([['Manual entries', manualAoa()]], 'EB manual entries'));
     const m1 = () => [$('#dlMonth').value];
     $('#dlMon').onclick = busy(() => exportBook([['Summary', summaryAoa(m1())], ['Store-wise', storeMonthAoa(m1())], ['Bills', billsAoa(m1())]], 'EB ' + ML(m1()[0]) + ' month pack'));
