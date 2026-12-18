@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EB Monthly Cost Dashboard</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23257de0'/><path d='M18 4 8 18h7l-2 10 11-15h-7z' fill='white'/></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%2314213d'/><path d='M18 4 8 18h7l-2 10 11-15h-7z' fill='%23ffb627'/></svg>">
 <style>
 :root{
   --bg:#f5f6f8; --surface:#ffffff; --surface-2:#f0f2f5; --border:#e2e5ea; --border-strong:#cfd4db;
@@ -75,7 +75,7 @@ td.partial{background:var(--partial)} td.none{color:var(--text-3);text-align:cen
 .drawer .dh{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;gap:10px;align-items:flex-start} .drawer .db{padding:16px 20px;overflow:auto}
 .scrim{position:fixed;inset:0;background:rgba(0,0,0,.25);z-index:49}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:8px;z-index:60;font-size:13px}
-.legend{display:flex;gap:14px;font-size:12px;color:var(--text-2);margin:8px 0} .legend span{display:inline-flex;align-items:center;gap:6px} .sw{width:12px;height:12px;border-radius:3px;border:1px solid var(--border-strong)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--text-2);margin:8px 0} .legend span{display:inline-flex;align-items:center;gap:6px} .sw{width:12px;height:12px;border-radius:3px;border:1px solid var(--border-strong)}
 .pager{display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:10px;font-size:13px}
 .progress{height:6px;background:var(--surface-2);border-radius:4px;overflow:hidden;margin-top:10px} .progress div{height:100%;background:var(--accent);width:0}
 .hidden{display:none!important}
@@ -90,26 +90,137 @@ textarea{font:inherit;padding:9px 11px;border:1px solid var(--border-strong);bor
 #mTbl input,#mTbl select{padding:6px 8px;border:1px solid var(--border-strong);border-radius:6px;width:100%;min-width:60px}
 .dl{display:flex;gap:14px;align-items:center;justify-content:space-between;padding:12px 0;border-top:1px solid var(--border)} .dl:first-of-type{border-top:0}
 nav{overflow-x:auto;white-space:nowrap}
+
+/* ===== theme: grid navy + meter amber, IBM Plex Sans ===== */
+@font-face{font-family:"Plex";src:url(vendor/fonts/ibm-plex-sans-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Plex";src:url(vendor/fonts/ibm-plex-sans-latin-500-normal.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"Plex";src:url(vendor/fonts/ibm-plex-sans-latin-600-normal.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Plex";src:url(vendor/fonts/ibm-plex-sans-latin-700-normal.woff2) format("woff2");font-weight:700;font-display:swap}
+:root{
+  --night:#22093f; --night-2:#33105e; --amber:#ffb627; --amber-ink:#5a3d00;
+  --bg:#f3f5f8; --surface:#fff; --surface-2:#f6f8fb; --border:#e3e7ee; --border-strong:#cdd4df;
+  --text:#152033; --text-2:#5e6a7d; --text-3:#8b95a5; --accent:#5b21b6; --accent-soft:#efe8fc; --accent-ink:#4c1d95;
+  --radius:12px; --shadow:none;
+  font-family:"Plex",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif; font-size:14px; color:var(--text); background:var(--bg);
+  -webkit-font-smoothing:antialiased;
+}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,h3{letter-spacing:-.01em}
+.btn{border-radius:8px;font-weight:500}
+.btn.primary{background:var(--accent);border-color:var(--accent)} .btn.primary:hover{background:#6d28d9}
+.hdrLogo{height:30px;max-width:120px;object-fit:contain;background:#fff;border-radius:8px;padding:3px 6px}
+
+/* sign-in */
+#login{position:fixed;inset:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(400px,520px);grid-template-rows:100%;background:radial-gradient(1100px 760px at 28% 52%,#40157a 0%,#270b4d 55%,#150530 100%);color:#fff;overflow:hidden}
+#login.hidden{display:none}
+#gridCanvas{position:absolute;inset:0;width:100%;height:100%}
+.lg-left{position:relative;z-index:1;padding:40px 56px;display:flex;flex-direction:column;pointer-events:none;height:100%;min-height:0}
+.lg-brand{display:flex;align-items:center;gap:12px;font-weight:600;font-size:17px}
+.lg-mark{width:34px;height:34px;border-radius:10px;background:var(--amber);display:inline-grid;place-items:center;flex:none}
+.lg-mark.big{width:56px;height:56px;border-radius:16px}
+.lg-line{font-size:42px;line-height:1.08;font-weight:700;letter-spacing:-.025em;max-width:9ch;margin:56px 0 0;text-shadow:0 2px 24px rgba(20,4,40,.6)}
+.lg-left .meter{margin-top:auto}
+.meter{align-self:flex-start;background:rgba(10,3,24,.55);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:14px 16px}
+.meter-top{display:flex;justify-content:space-between;gap:40px;color:rgba(255,255,255,.55);font-size:12px;margin-bottom:10px}
+.drums{display:flex;gap:5px}
+.drums span{width:40px;height:56px;border-radius:7px;background:linear-gradient(#0c0420,#2a1250 45%,#2a1250 55%,#0c0420);color:#f6f2ff;font-size:34px;font-weight:600;display:grid;place-items:center;font-variant-numeric:tabular-nums;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.drums span.dec{background:linear-gradient(#3a2300,#8a5a00 45%,#8a5a00 55%,#3a2300);color:var(--amber)}
+.lg-form{position:relative;z-index:2;display:flex;align-items:center;justify-content:center;padding:32px}
+.lg-card{width:100%;max-width:400px;background:#fff;color:var(--text);border-radius:24px;padding:36px 34px 30px;box-shadow:0 30px 80px rgba(8,0,24,.55),0 0 0 1px rgba(255,255,255,.08)}
+.lg-logo{height:56px;display:flex;align-items:center;margin-bottom:22px}
+.lg-logo img{max-height:56px;max-width:200px;object-fit:contain}
+.lg-card h1{font-size:28px;font-weight:700;letter-spacing:-.02em;margin:0 0 4px}
+.lg-card > p{color:var(--text-2);margin:0 0 26px}
+.lg-card .field{margin-bottom:16px}
+.lg-card .field label{font-size:13px;color:var(--text-2);font-weight:500}
+.lg-card .field input{width:100%;padding:13px 14px;border-radius:12px;font-size:15px;border:1px solid var(--border-strong);background:#fbfaff}
+.lg-card .field input:focus{border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft);outline:none;background:#fff}
+.pwwrap{position:relative} .pwwrap input{padding-right:64px!important} .pwwrap button{position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--accent-ink);cursor:pointer;font-size:13px;font-weight:500;padding:6px}
+.lg-card .btn.primary{width:100%;justify-content:center;padding:13px;font-size:15px;font-weight:600;border-radius:12px;margin-top:4px;background:linear-gradient(135deg,#6d28d9,#4c1d95);border:0}
+.lg-card .btn.primary:hover{filter:brightness(1.08)}
+.lg-help{margin-top:20px;color:var(--text-3);font-size:13px;text-align:center}
+@media (max-width:900px){#login{grid-template-columns:1fr;grid-template-rows:auto 1fr}.lg-left{padding:22px 22px 0}.lg-line{font-size:28px;margin:18px 0 0}.meter{display:none}.lg-form{padding:20px}}
+/* app header */
+header{background:var(--night);border-bottom:0;color:#fff}
+.hrow{padding:14px 24px}
+.brand{font-weight:600;font-size:17px}
+.brand small{color:rgba(255,255,255,.55);font-size:12px;font-weight:400}
+.brand .lg-mark{width:32px;height:32px}
+.who{color:rgba(255,255,255,.75)}
+header .btn{background:transparent;border-color:rgba(255,255,255,.28);color:#fff}
+header .btn:hover{background:rgba(255,255,255,.08)}
+header .btn.primary{background:var(--amber);border-color:var(--amber);color:#1b1300;font-weight:600}
+header .btn.primary:hover{background:#ffc552}
+nav{padding:0 14px;gap:0}
+nav button{color:rgba(255,255,255,.68);padding:12px 14px;border-bottom:3px solid transparent;font-weight:500}
+nav button:hover{color:#fff}
+nav button.on{color:#fff;border-bottom-color:var(--amber)}
+nav .pill{background:rgba(255,255,255,.14)!important;color:#fff!important}
+nav .pill.warn{background:var(--amber)!important;color:#1b1300!important}
+main{padding:20px 24px 64px}
+
+/* filters */
+.filters{border-radius:var(--radius);padding:14px 16px;gap:12px}
+.filters label{text-transform:none;letter-spacing:0;font-size:12px;color:var(--text-2);font-weight:500}
+.filters select,.filters input{border-radius:8px;padding:7px 9px}
+.seg{border-radius:8px} .seg button{padding:7px 12px}
+
+/* figures strip */
+.kpis{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);gap:0;overflow:hidden}
+.kpi{border:0;border-left:1px solid var(--border);border-radius:0;box-shadow:none;padding:16px 20px}
+.kpi:first-child{border-left:0}
+.kpi .l{font-weight:500;color:var(--text-2)}
+.kpi .v{font-size:26px;font-weight:600;letter-spacing:-.02em;margin-top:6px}
+.kpi:first-child .v{color:var(--night)}
+
+/* cards & tables */
+.card{border-radius:var(--radius);box-shadow:none;padding:18px 20px}
+.card h2{font-size:16px;font-weight:600;margin-bottom:12px}
+.tablewrap{border-radius:10px}
+thead th{background:var(--surface-2);color:var(--text-2);font-weight:600;font-size:12.5px}
+th,td{padding:7px 12px}
+tbody tr:hover td{background:#f8fafd}
+.sumt tr.sec td{text-transform:none;letter-spacing:0;font-size:13px;color:var(--night);background:#eef1f6}
+.sumt tr.grand td{background:#fff6e0;color:var(--night)}
+.chk{box-shadow:none;border-radius:var(--radius)}
+.chk .t{font-weight:600}
+.drop{border-radius:var(--radius);background:var(--surface-2)}
+.drawer .dh{background:var(--night);color:#fff} .drawer .dh .muted,.drawer .dh .small{color:rgba(255,255,255,.65)} .drawer .dh .btn{background:transparent;color:#fff;border-color:rgba(255,255,255,.3)}
+.rulesbox summary{cursor:pointer;list-style:none} .rulesbox summary::-webkit-details-marker{display:none} .rulesbox summary h2{display:inline;margin:0} .rulesbox summary::after{content:"Show";float:right;color:var(--accent-ink);font-size:13px} .rulesbox[open] summary::after{content:"Hide"} .rulesbox[open] summary{margin-bottom:10px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
 <div id="login" class="hidden">
-  <div class="login-card">
-    <div class="brand"><svg width="28" height="28" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#257de0"/><path d="M18 4 8 18h7l-2 10 11-15h-7z" fill="#fff"/></svg> EB Monthly Cost</div>
-    <h1>Sign in</h1><p>Use the email and password your admin gave you.</p>
-    <form id="loginForm">
-      <div class="field"><label for="em">Email</label><input id="em" type="email" autocomplete="username" required></div>
-      <div class="field"><label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" required></div>
-      <div class="err" id="loginErr"></div>
-      <button class="btn primary" style="width:100%;justify-content:center" type="submit">Sign in</button>
-    </form>
+  <canvas id="gridCanvas" aria-hidden="true"></canvas>
+  <div class="lg-left" aria-hidden="true">
+    <div class="lg-brand"><span class="lg-mark"><svg width="18" height="18" viewBox="0 0 32 32"><path d="M18 3 7 18h8l-2 11 12-16h-8z" fill="#22093f"/></svg></span>EB Monthly Cost</div>
+    <h2 class="lg-line">Every unit, in the month it was used.</h2>
+    <div class="meter">
+      <div class="meter-top"><span>kWh</span><span>All stores</span></div>
+      <div class="drums"><span>0</span><span>1</span><span>8</span><span>0</span><span>1</span><span class="dec">2</span></div>
+    </div>
   </div>
+  <section class="lg-form">
+    <div class="lg-card">
+      <div class="lg-logo"><img class="brandLogo" alt="Company logo" hidden><span class="lg-mark big brandFallback"><svg width="26" height="26" viewBox="0 0 32 32"><path d="M18 3 7 18h8l-2 11 12-16h-8z" fill="#22093f"/></svg></span></div>
+      <h1>Sign in</h1>
+      <p>EB Monthly Cost dashboard</p>
+      <form id="loginForm">
+        <div class="field"><label for="em">Work email</label><input id="em" type="email" autocomplete="username" required></div>
+        <div class="field"><label for="pw">Password</label><div class="pwwrap"><input id="pw" type="password" autocomplete="current-password" required><button type="button" id="pwShow" aria-label="Show password">Show</button></div></div>
+        <div class="err" id="loginErr"></div>
+        <button class="btn primary" type="submit">Sign in</button>
+      </form>
+      <div class="lg-help">Forgot your password? Ask your admin to reset it.</div>
+    </div>
+  </section>
 </div>
 
 <div id="app" class="hidden">
   <header>
     <div class="hrow">
-      <div class="brand"><svg width="26" height="26" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#257de0"/><path d="M18 4 8 18h7l-2 10 11-15h-7z" fill="#fff"/></svg>
+      <div class="brand"><img class="brandLogo hdrLogo" alt="Company logo" hidden><span class="lg-mark brandFallback"><svg width="17" height="17" viewBox="0 0 32 32"><path d="M18 3 7 18h8l-2 11 12-16h-8z" fill="#22093f"/></svg></span>
         <div>EB Monthly Cost<br><small id="dataInfo">No data yet</small></div></div>
       <div class="spacer"></div>
       <span class="who" id="who"></span>
@@ -163,5 +274,6 @@ nav{overflow-x:auto;white-space:nowrap}
 <script src="vendor/chart.umd.min.js"></script>
 <script src="engine.js"></script>
 <script src="app.js"></script>
+<script src="login-bg.js"></script>
 </body>
 </html>

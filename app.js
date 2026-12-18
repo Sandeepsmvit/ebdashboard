@@ -182,7 +182,7 @@
     $$('main > section').forEach((s) => s.classList.toggle('hidden', s.id !== 'tab-' + S.tab));
     $('#filters').classList.toggle('hidden', ['upload', 'manual', 'recon'].includes(S.tab));
     if (!S.C) return;
-    if (!S.C.dd.bills.length && !S.stores.length && ['dash', 'summary', 'pivot', 'bills', 'checks', 'downloads'].includes(S.tab)) { $('#tab-' + S.tab).innerHTML = '<div class="card" style="text-align:center;padding:40px"><h2>No data yet</h2><p class="sub">Upload the Bill Download dump and the store master to start.</p><button class="btn primary" onclick="document.getElementById(\'goUpload\').click()">⬆ Upload</button></div>'; return; }
+    if (!S.C.dd.bills.length && !S.stores.length && ['dash', 'summary', 'pivot', 'bills', 'checks', 'downloads'].includes(S.tab)) { $('#tab-' + S.tab).innerHTML = '<div class="card" style="text-align:center;padding:40px"><h2>No data yet</h2><button class="btn primary" onclick="document.getElementById(\'goUpload\').click()">⬆ Upload</button></div>'; return; }
     ({ dash: renderDash, downloads: renderDownloads, recon: renderRecon, summary: renderSummary, pivot: renderPivot, bills: renderBills, manual: renderManual, stores: renderStores, checks: renderChecks, upload: renderUpload })[S.tab]();
   }
 
@@ -274,16 +274,16 @@
         <div class="kpi"><div class="l">Live stores · ${ML(focus)}</div><div class="v">${inr(get('Total Live Stores').v)}</div><div class="d">${inr(get('Meters on live stores').v)} meters</div></div>
         <div class="kpi"><div class="l">Bills received · ${ML(focus)}</div><div class="v">${inr(get('Zepto – bill received').v + get('LL reimbursement – bill received').v + get('Information NA – bill received').v)}</div><div class="d">${inr(get('Bill not received').v + get('First bill not received').v)} not received · ${inr(get('Short period bill (rest estimated)').v)} short</div></div>
       </div>
-      <div class="card"><h2>Month-on-month EB cost</h2><p class="sub">Actual from bills + estimate for missing days + FR reimbursement = total for live stores.</p>
+      <div class="card"><h2>Month-on-month EB cost</h2>
         <div class="legend"><span><i class="sw" style="background:#257de0"></i>Actual</span><span><i class="sw" style="background:#f47230"></i>Estimated</span><span><i class="sw" style="background:#00b894"></i>FR reimbursement</span></div>
         <div class="chartbox"><canvas id="sumChart" aria-label="Monthly EB cost stacked bar chart"></canvas></div></div>
-      <div class="card"><div class="row"><div><h2>Monthly bill summary</h2><p class="sub">Click any number to see the stores behind it. Filters above (region, status, EB scope, store type…) apply.</p></div><div class="spacer"></div><button class="btn sm" id="xSum">Export Excel</button></div>
+      <div class="card"><div class="row"><div><h2>Monthly bill summary</h2></div><div class="spacer"></div><button class="btn sm" id="xSum">Export Excel</button></div>
         <div class="tablewrap" style="max-height:none"><table class="sumt"><thead><tr><th class="sticky">Particulars</th>${months.map((m) => `<th class="num">${ML(m)}${pendingTag(m)}</th>`).join('')}</tr></thead><tbody>
         ${rows.map((row, i) => row.sec ? `<tr class="sec"><td class="sticky" colspan="${months.length + 1}">${esc(row.sec)}</td></tr>`
           : row.k === 'mom' ? `<tr><td class="sticky muted" style="padding-left:24px">${esc(row.l)}</td>${months.map((m, j) => { const d = j && tot[j - 1] ? (tot[j] - tot[j - 1]) / tot[j - 1] * 100 : null; return `<td class="num muted">${d == null ? '' : (d > 0 ? '+' : '') + d.toFixed(1) + '%'}</td>`; }).join('')}</tr>`
           : `<tr class="${row.b === 2 ? 'grand' : row.b ? 'bold' : ''}${row.muted ? ' mutedrow' : ''}"><td class="sticky" style="padding-left:${10 + (row.i || 0) * 18}px">${esc(row.l)}</td>${months.map((m, j) => `<td class="num drill" data-r="${i}" data-m="${m}">${fmt(row, grid[i][j].v)}</td>`).join('')}</tr>`).join('')}
         </tbody></table></div></div>
-      <div class="card"><div class="row"><div><h2>Store status month on month</h2><p class="sub">Status each month from launch date, closed date and status in the store master. Unique store count. Click to drill.</p></div><div class="spacer"></div><button class="btn sm" id="xSt">Export Excel</button></div>
+      <div class="card"><div class="row"><div><h2>Store status month on month</h2></div><div class="spacer"></div><button class="btn sm" id="xSt">Export Excel</button></div>
         <div class="tablewrap"><table><thead><tr><th class="sticky">Status</th>${months.map((m) => `<th class="num">${ML(m)}</th>`).join('')}</tr></thead><tbody>
         ${STATUS_ROWS.map((row, i) => `<tr class="${row.b ? 'bold' : ''}"><td class="sticky">${esc(row.l)}</td>${months.map((m, j) => { const sel = stRecs[j].filter(row.p); const v = row.v ? sel.reduce((s, r) => s + row.v(r), 0) : sel.length; return `<td class="num drill" data-s="${i}" data-m="${m}">${inr(v)}</td>`; }).join('')}</tr>`).join('')}
         </tbody></table></div></div>`;
@@ -313,7 +313,7 @@
   }
   function openDrill(title, recs, vf, ym) {
     const list = recs.map((r) => ({ r, s: storeOf(r.sc), v: vf(r) })).sort((a, b) => b.v - a.v);
-    drawer(`<div class="dh"><div><h2 style="margin:0">${esc(title)}</h2><div class="small muted">${inr(list.length)} stores · total ${inr(list.reduce((s, x) => s + x.v, 0))}. Click a store for its bills and links.</div></div><div class="spacer"></div><button class="btn sm" id="xDrill">Export</button><button class="btn sm" id="dClose">Close ✕</button></div>
+    drawer(`<div class="dh"><div><h2 style="margin:0">${esc(title)}</h2><div class="small muted">${inr(list.length)} stores · total ${inr(list.reduce((s, x) => s + x.v, 0))}</div></div><div class="spacer"></div><button class="btn sm" id="xDrill">Export</button><button class="btn sm" id="dClose">Close ✕</button></div>
       <div class="db"><div class="tablewrap"><table id="tDrill"><thead><tr><th>Store</th><th>City</th><th>Region</th><th>EB scope</th><th>Status</th><th>Bill status</th><th class="num">Value</th><th class="num">Actual ₹</th><th class="num">Estimated ₹</th><th class="num">Final ₹</th><th class="num">Days billed</th></tr></thead><tbody>
       ${list.slice(0, 2000).map((x) => `<tr data-sc="${esc(x.r.sc)}" style="cursor:pointer"><td>${esc(x.s.store_name)}<div class="small muted">${esc(x.s.unmapped ? 'CA ' + x.r.sc.slice(3) : x.s.store_code)}</div></td><td>${esc(x.s.city)}</td><td>${esc(x.s.region)}</td><td>${esc(x.r.scope)}</td><td>${esc(x.r.status)}</td><td>${esc(x.r.billStatus)}</td><td class="num"><b>${inr(x.v)}</b></td><td class="num">${inr(x.r.actual)}</td><td class="num">${inr(x.r.provision)}</td><td class="num">${inr(x.r.final)}</td><td class="num">${x.r.covered}/${x.r.liveDays || x.r.dim}</td></tr>`).join('')}
       </tbody></table></div></div>`);
@@ -340,7 +340,7 @@
     rows.sort((a, b) => { let x, y; if (col === 'total') { x = a.total; y = b.total; } else if (['store_name', 'city', 'region'].includes(col)) { x = String(a.s[col] || '').toLowerCase(); y = String(b.s[col] || '').toLowerCase(); } else { const i = months.indexOf(col); x = a.v[i]; y = b.v[i]; } return (x < y ? -1 : x > y ? 1 : 0) * dir; });
     const LIM = 2000; const colTot = months.map((_, i) => rows.reduce((s, r) => s + r.v[i], 0));
     const arrow = (c) => (S.pivotSort.col === c ? (S.pivotSort.dir > 0 ? ' ▲' : ' ▼') : '');
-    $('#tab-pivot').innerHTML = `<div class="card"><div class="row"><div><h2>Store × month · ${mlabel}</h2><p class="sub">${inr(rows.length)} stores. Click a store for month-wise detail, bill links and charges. Change “Show” above for actual / units.</p></div><div class="spacer"></div><button class="btn sm" id="xPivot">Export Excel</button></div>
+    $('#tab-pivot').innerHTML = `<div class="card"><div class="row"><div><h2>Store × month · ${mlabel}</h2><p class="sub">${inr(rows.length)} stores</p></div><div class="spacer"></div><button class="btn sm" id="xPivot">Export Excel</button></div>
       <div class="legend"><span><i class="sw" style="background:var(--partial)"></i>Bills cover fewer days than the store was live — rest estimated</span><span><i class="sw" style="background:#f3f4f6"></i>Not live that month</span></div>
       <div class="tablewrap"><table id="tPivot"><thead><tr><th class="sticky" data-s="store_name">Store${arrow('store_name')}</th><th data-s="city">City${arrow('city')}</th><th data-s="region">Region${arrow('region')}</th>${months.map((m) => `<th class="num" data-s="${m}">${ML(m)}${arrow(m)}</th>`).join('')}<th class="num" data-s="total">Total${arrow('total')}</th></tr></thead><tbody>
       ${rows.slice(0, LIM).map((x) => `<tr data-sc="${esc(x.s.store_code)}" style="cursor:pointer"><td class="sticky">${esc(x.s.store_name)}<div class="small muted">${esc(x.s.unmapped ? 'CA ' + x.s.store_code.slice(3) + ' · not in master' : x.s.store_code)}</div></td><td class="small">${esc(x.s.city)}</td><td class="small">${esc(x.s.region)}</td>${months.map((m, i) => { const r = rec(x.s.store_code, m); if (!r) return '<td class="none">—</td>'; const cls = r.status !== 'Live' && r.status !== 'Not in store master' ? ' notlive' : r.status === 'Live' && r.covered < r.liveDays - 1 ? ' partial' : ''; return `<td class="num${cls}" title="${esc(r.status + ' · ' + (r.billStatus || '') + ' · ' + r.covered + ' of ' + r.liveDays + ' live days billed')}">${x.v[i] ? inr(x.v[i]) : r.status === 'Live' ? '0' : '—'}</td>`; }).join('')}<td class="num"><b>${inr(x.total)}</b></td></tr>`).join('')}
@@ -389,7 +389,7 @@
     const e = S.editManual || { entry_type: 'll_bill' };
     const list = S.manual.slice().sort((a, b) => (b.id || 0) - (a.id || 0));
     const nm = (sc) => (S.stores.find((s) => s.store_code === sc) || {}).store_name || '';
-    $('#tab-manual').innerHTML = `<div class="grid2"><div class="card"><h2>${e.id ? 'Edit entry #' + e.id : 'Add LL bill / manual entry'}</h2><p class="sub">For bills that don’t come in the dump (landlord / LL reimbursement), FR reimbursement amounts and months a store ran on DG. Bills are split by days into months exactly like dump bills.</p>
+    $('#tab-manual').innerHTML = `<div class="grid2"><div class="card"><h2>${e.id ? 'Edit entry #' + e.id : 'Add LL bill / manual entry'}</h2>
       <form id="mForm"><div class="formgrid">
         <div class="field"><label>Type</label><select id="mType">${Object.entries(MTYPES).map(([k, v]) => `<option value="${k}"${k === e.entry_type ? ' selected' : ''}>${v}</option>`).join('')}</select></div>
         <div class="field"><label>Store code</label><input id="mStore" list="storeList" required value="${esc(e.store_code || '')}" placeholder="type store name or code"><datalist id="storeList">${storeOptions()}</datalist></div>
@@ -402,7 +402,7 @@
         <div class="field b-only" style="grid-column:1/-1"><label>Bill / invoice link</label><input id="mLink" type="url" value="${esc(e.link || '')}" placeholder="https://…"></div>
         <div class="field" style="grid-column:1/-1"><label>Remarks</label><input id="mRem" value="${esc(e.remarks || '')}"></div>
       </div><div class="err" id="mErr"></div><div class="row"><button class="btn primary" type="submit">${e.id ? 'Save changes' : 'Add entry'}</button>${e.id ? '<button class="btn" type="button" id="mCancel">Cancel edit</button>' : ''}</div></form></div>
-      <div class="card"><h2>Bulk upload</h2><p class="sub">Excel with columns: Type (LL bill / Other bill / FR reimbursement / Power NA), Store Code, Consumer No, Period From, Period To, Month, Amount, Units, Bill Link, Remarks.</p>
+      <div class="card"><h2>Bulk upload</h2>
         <div class="row"><button class="btn" id="mTpl">Download template</button></div><div class="drop" id="mDrop" style="margin-top:12px"><b>Drop filled template</b> or click</div><input type="file" id="mFile" accept=".xlsx,.xls,.csv" class="hidden"><div id="mRes"></div></div></div>
       <div class="card"><div class="row"><h2>Entries (${inr(list.length)})</h2><div class="spacer"></div><button class="btn sm" id="xMan">Export Excel</button></div>
       <div class="tablewrap"><table><thead><tr><th>#</th><th>Type</th><th>Store</th><th>CA</th><th>Period / month</th><th class="num">Amount</th><th class="num">Units</th><th>Link</th><th>Remarks</th><th>By</th><th></th></tr></thead><tbody>
@@ -488,9 +488,9 @@
   function renderStores() {
     const list = S.stores.filter((s) => passes(Object.assign({ unmapped: false }, s))).sort((a, b) => String(a.store_name).localeCompare(String(b.store_name)));
     const cnt = {}; list.forEach((s) => { const k = E.normStatus(s.status); cnt[k] = (cnt[k] || 0) + 1; });
-    $('#tab-stores').innerHTML = `<div class="card"><div class="row"><div><h2>Store master · ${inr(list.length)} stores · ${inr(list.reduce((n, s) => n + (S.C.meterCount.get(s.store_code) || 0), 0))} consumer nos</h2><p class="sub">${Object.entries(cnt).map(([k, v]) => esc(k) + ' ' + inr(v)).join(' · ')}. Click a store to edit. Launch / closed dates drive the month-wise status.</p></div><div class="spacer"></div>
+    $('#tab-stores').innerHTML = `<div class="card"><div class="row"><div><h2>Store master · ${inr(list.length)} stores · ${inr(list.reduce((n, s) => n + (S.C.meterCount.get(s.store_code) || 0), 0))} consumer nos</h2><p class="sub">${Object.entries(cnt).map(([k, v]) => esc(k) + ' ' + inr(v)).join(' · ')}</p></div><div class="spacer"></div>
       <button class="btn primary" id="sAdd">+ Add store</button></div></div>
-      <div class="card"><h2>Bulk update from Excel</h2><p class="sub">One row per consumer no. (like RAW EB). Columns: the 28 RAW EB store columns (${SF.slice(0, SF_MAIN).map((f) => esc(f[1])).join(', ')}) — plus optional EB Scope, Status Since, FR Monthly Amount, Remarks. Excel, CSV or tab-separated .txt. Rows are matched on <b>Store Code</b>; only the columns in your file are changed, <b>blank cells leave the old value</b>. New store codes are added. Your RAW EB sheet also works as it is.</p>
+      <div class="card"><h2>Bulk update from Excel</h2>
         <div class="row"><button class="btn" id="sTpl">Download blank template</button><button class="btn" id="xStores">Download Store RAW dump (all columns — edit & re-upload)</button></div>
         <div class="drop" id="sDrop" style="margin-top:12px"><b>Drop the filled Excel</b> or click to choose</div><input type="file" id="storeFile" accept=".xlsx,.xls,.csv,.txt,.tsv" class="hidden"><div id="storeResult"></div></div>
       <div class="card"><div class="tablewrap"><table id="tStores"><thead><tr><th>Store</th><th>Project code</th><th>Region</th><th>City</th><th>Status</th><th>EB scope</th><th>Store type</th><th>Owned by</th><th>Standalone / Co-located</th><th>Cafe / Pharma</th><th>Launch</th><th>Closed</th><th class="num">Meters</th><th>Consumer nos</th><th class="num">FR / month</th></tr></thead><tbody>
@@ -678,7 +678,7 @@
   }
   function renderChecks() {
     const defs = checkDefs(); const sel = defs.find((d) => d.id === S.chk) || defs[0]; const ico = { good: '✓', warn: '!', bad: '!', info: 'i' }; const LIM = 1000;
-    $('#tab-checks').innerHTML = `<div class="checks">${defs.map((d) => `<div class="chk${d.id === sel.id ? ' sel' : ''}" data-id="${d.id}" tabindex="0"><div class="ic ${d.lvl}" aria-hidden="true">${ico[d.lvl]}</div><div><div class="t">${esc(d.t)}</div><div class="c">${typeof d.n === 'number' ? inr(d.n) : esc(d.n)}</div><div class="x">${esc(d.x)}</div></div></div>`).join('')}</div>
+    $('#tab-checks').innerHTML = `<div class="checks">${defs.map((d) => `<div class="chk${d.id === sel.id ? ' sel' : ''}" data-id="${d.id}" tabindex="0"><div class="ic ${d.lvl}" aria-hidden="true">${ico[d.lvl]}</div><div><div class="t">${esc(d.t)}</div><div class="c">${typeof d.n === 'number' ? inr(d.n) : esc(d.n)}</div></div></div>`).join('')}</div>
       <div class="card"><div class="row"><h2>${esc(sel.t)}</h2><div class="spacer"></div><button class="btn sm" id="xChk">Export Excel</button></div><p class="sub">${esc(sel.x)}</p>
       <div class="tablewrap"><table><thead><tr>${sel.head.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${sel.rows.slice(0, LIM).map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${sel.head.length}" class="muted">Nothing to show</td></tr>`}</tbody></table></div>
       ${sel.rows.length > LIM ? `<p class="small muted">Showing ${LIM} of ${inr(sel.rows.length)} — export for all.</p>` : ''}</div>`;
@@ -717,7 +717,7 @@
         <div class="kpi"><div class="l">Bill months</div><div class="v" style="font-size:18px">${bm.length ? ML(bm[0].slice(0, 7)) + ' → ' + ML(bm[bm.length - 1].slice(0, 7)) : '–'}</div><div class="d">${inr(d.duplicates.length)} duplicate / revised bills</div></div>
         <div class="kpi"><div class="l">CA nos not in store master</div><div class="v">${inr(unm.size)}</div><div class="d">${S.meters.length ? 'add them in Store master' : 'upload store master first'}</div></div></div>
         ${p.missingColumns.length ? `<p class="err">Missing columns: ${p.missingColumns.map(esc).join(', ')}</p>` : ''}
-        <div class="row"><button class="btn primary" id="saveDump">${S.cloud ? 'Save & update dashboard' : 'Load into dashboard'}</button><button class="btn" id="cancelDump">Cancel</button><span class="small muted">Re-uploading the same bills is safe — they are overwritten, never added twice.</span></div>
+        <div class="row"><button class="btn primary" id="saveDump">${S.cloud ? 'Save & update dashboard' : 'Load into dashboard'}</button><button class="btn" id="cancelDump">Cancel</button></div>
         <div class="progress"><div id="upBar"></div></div>`;
       $('#cancelDump').onclick = () => { S.pending = null; box.innerHTML = ''; };
       $('#saveDump').onclick = async (e) => {
@@ -739,9 +739,9 @@
   function renderUpload() {
     const st = S.settings;
     $('#tab-upload').innerHTML = `
-      <div class="card"><h2>Upload the Bill Download dump</h2><p class="sub">The .xlsx you download (BillDetails_…). Matched to stores by <b>Consumer ID (CA no.)</b> through the store master.</p>
-        <div class="drop" id="dumpDrop" tabindex="0"><b>Drop the .xlsx here</b> or click to choose<div class="small muted">Read in your browser · only the bill fields needed are saved</div></div><input type="file" id="dumpFile" accept=".xlsx,.xls,.csv" class="hidden"><div id="dumpResult"></div></div>
-      <div class="card"><h2>Calculation settings</h2><p class="sub">Saved in this browser. Apply to recalculate.</p>
+      <div class="card"><h2>Upload the Bill Download dump</h2>
+        <div class="drop" id="dumpDrop" tabindex="0"><b>Drop the .xlsx here</b> or click to choose</div><input type="file" id="dumpFile" accept=".xlsx,.xls,.csv" class="hidden"><div id="dumpResult"></div></div>
+      <div class="card"><h2>Calculation settings</h2>
         <div class="row" style="align-items:flex-end;gap:16px">
           <div class="field"><label>Amount to use</label><select id="sAmt"><option value="smart">Smart: total charges, minus arrears / credits</option><option value="abdd">Always Amount Before Due Date</option><option value="current">Always Current Bill Amount</option></select></div>
           <div class="field"><label>Overlapping re-bills</label><select id="sOv"><option value="trim">Count only the new days</option><option value="none">Count full period</option></select></div>
@@ -753,7 +753,7 @@
           <div class="field"><label>RAW-EB-style normal bill days</label><div class="row"><input id="sMin" type="number" style="width:60px" value="${st.normalMin}"> to <input id="sMax" type="number" style="width:60px" value="${st.normalMax}"></div></div>
           <div class="field"><button class="btn primary" id="sApply">Apply</button></div><div class="field"><button class="btn" id="sReset">Defaults</button></div>
         </div></div>
-      <div class="card"><h2>How the numbers are worked out</h2><ol class="rules">
+      <details class="card rulesbox"><summary><h2>Calculation rules</h2></summary><ol class="rules">
         <li><b>Bill period</b> = Previous Reading Date → Current Reading Date (closing date = next bill’s first day). No dates in dump → Expense Period → Current Reading Date − Days of Bill → month(s) before the Bill Month (“period assumed”). Swapped dates are corrected.</li>
         <li><b>Amount</b> = Amount Before Due Date (RAW EB Total Charges). Bill carrying old dues (Arrear, or before-due amount far above Current Bill Amount) or credit → Current Bill Amount, so old dues aren’t counted twice.</li>
         <li><b>Every day goes to its own month</b>: cost per day = bill amount ÷ bill days; a 32-day bill from 31-Oct puts 1 day in Oct, 30 in Nov, 1 in Dec. (Switch “Split” to RAW EB style to put a normal ${st.normalMin}–${st.normalMax} day bill wholly into its main month.)</li>
@@ -763,13 +763,13 @@
         <li><b>Store status each month</b> from launch date, closed date, and Dark Mode / Temp Closed “since” date. Only live days are estimated.</li>
         <li><b>Multi-meter stores</b>: store days billed = best-covered meter; all meters’ bills added to actual.</li>
         <li><b>Total Amount Received</b> puts each whole bill in the month holding most of its days; <b>Actual</b> is the day-wise cost.</li>
-        <li><b>Control total</b>: sum of months = sum of bills (Checks).</li></ol></div>
+        <li><b>Control total</b>: sum of months = sum of bills (Checks).</li></ol></details>
       ${S.cloud ? `<div class="card"><h2>Users</h2>
         <div class="grid2"><div><h3 style="margin-top:0">Change my password</h3><form id="pwForm" class="row" style="align-items:flex-end"><div class="field"><label>Current password</label><input id="pwCur" type="password" autocomplete="current-password" required></div><div class="field"><label>New password (8+ characters)</label><input id="pwNew" type="password" autocomplete="new-password" minlength="8" required></div><div class="field"><button class="btn primary">Change</button></div></form><div class="err" id="pwErr"></div></div>
         ${S.user && S.user.role === 'admin' ? `<div><h3 style="margin-top:0">Add user / reset password</h3><form id="uForm" class="row" style="align-items:flex-end"><div class="field"><label>Email</label><input id="uEmail" type="email" required></div><div class="field"><label>Password (8+)</label><input id="uPw" type="text" minlength="8" required></div><div class="field"><label>Role</label><select id="uRole"><option value="user">User</option><option value="admin">Admin</option></select></div><div class="field"><button class="btn primary">Save user</button></div></form><div class="err" id="uErr"></div><div class="tablewrap" style="max-height:260px"><table><thead><tr><th>Email</th><th>Role</th><th>Added</th><th></th></tr></thead><tbody id="uList"><tr><td colspan="4" class="muted">Loading…</td></tr></tbody></table></div></div>` : '<div class="small muted">Only an admin can add or remove users.</div>'}</div></div>` : ''}
       <div class="card"><h2>Upload history</h2><div class="tablewrap"><table><thead><tr><th>When</th><th>File</th><th>By</th><th class="num">Rows</th><th class="num">Bills saved</th><th class="num">Amount</th><th></th></tr></thead><tbody>
         ${S.uploads.map((u) => `<tr><td>${esc(new Date(u.uploaded_at).toLocaleString('en-IN'))}</td><td>${esc(u.file_name)}</td><td>${esc(u.uploaded_by)}</td><td class="num">${inr(u.rows_read)}</td><td class="num">${inr(u.bills_saved)}</td><td class="num">${inr(u.total_amount)}</td><td><button class="btn sm danger" data-del="${u.id}">Delete</button></td></tr>`).join('') || '<tr><td colspan="7" class="muted">No uploads yet</td></tr>'}
-      </tbody></table></div><p class="small muted">Delete removes the bills last saved by that upload.</p></div>`;
+      </tbody></table></div></div>`;
     $('#sAmt').value = st.amountField; $('#sOv').value = st.overlap; $('#sFrp').value = st.frProrate ? '1' : '0'; $('#sFix').value = st.fixRate === false ? '0' : '1';
     dropZone($('#dumpDrop'), $('#dumpFile'), handleDump);
     $('#sApply').onclick = () => { S.settings = Object.assign({}, S.settings, { amountField: $('#sAmt').value, overlap: $('#sOv').value, newStoreAdd: +$('#sNew').value || 0, provisionScopes: $$('.sPs').filter((x) => x.checked).map((x) => x.value), frProrate: $('#sFrp').value === '1', fixRate: $('#sFix').value === '1', rateMin: +$('#sRmin').value, rateMax: +$('#sRmax').value, normalMin: +$('#sMin').value || 27, normalMax: +$('#sMax').value || 35 }); localStorage.setItem('eb_settings', JSON.stringify(S.settings)); recompute(); toast('Settings applied'); };
@@ -792,7 +792,7 @@
   const STATUS_C = { 'Bill received': '#0aac23', 'Short period bill': '#fbb315', 'Bill not received': '#f18a59', 'First bill not received': '#dc3c3d' };
   const crFmt = (v) => (Math.abs(v) >= 1e7 ? (v / 1e7).toFixed(1) + ' Cr' : Math.abs(v) >= 1e5 ? (v / 1e5).toFixed(0) + ' L' : inr(v));
   function mkChart(id, cfg) {
-    const base = { maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, plugins: { legend: { display: false } },
+    const base = { maintainAspectRatio: false, animation: { duration: 250 }, interaction: { mode: 'index', intersect: false }, plugins: { legend: { display: false } },
       scales: { x: { grid: { display: false }, ticks: { color: '#5c6370' } }, y: { beginAtZero: true, grid: { color: '#eef0f3' }, ticks: { color: '#5c6370' } } } };
     cfg.options = Object.assign(base, cfg.options || {}); if (cfg.options.scalesX) { Object.assign(cfg.options.scales.x, cfg.options.scalesX); delete cfg.options.scalesX; } if (cfg.options.scalesY) { Object.assign(cfg.options.scales.y, cfg.options.scalesY); delete cfg.options.scalesY; }
     const c = new Chart($('#' + id), cfg); S.charts.push(c); return c;
@@ -825,15 +825,15 @@
         <div class="kpi"><div class="l">Total ${ML(months[0])} → ${ML(months[months.length - 1])}</div><div class="v">${short(sum(fin, (x) => x))}</div><div class="d">${months.length} months</div></div>
       </div>
       <div class="grid2">
-        <div class="card"><h2>Total EB cost by month</h2><p class="sub">Click a bar to see the stores.</p>${legendHtml([['Actual', CH.blue], ['Estimated', CH.orange], ['FR reimbursement', CH.aqua]])}<div class="chartbox"><canvas id="dTotal" aria-label="Monthly total stacked bars"></canvas></div></div>
-        <div class="card"><h2>Bill status of Zepto & LL stores</h2><p class="sub">Click a bar to see the stores.</p>${legendHtml(Object.entries(STATUS_C))}<div class="chartbox"><canvas id="dStatus" aria-label="Bill status by month"></canvas></div></div>
+        <div class="card"><h2>Total EB cost by month</h2>${legendHtml([['Actual', CH.blue], ['Estimated', CH.orange], ['FR reimbursement', CH.aqua]])}<div class="chartbox"><canvas id="dTotal" aria-label="Monthly total stacked bars"></canvas></div></div>
+        <div class="card"><h2>Bill status of Zepto & LL stores</h2>${legendHtml(Object.entries(STATUS_C))}<div class="chartbox"><canvas id="dStatus" aria-label="Bill status by month"></canvas></div></div>
       </div>
       <div class="grid2">
-        <div class="card"><h2>Total EB by region</h2><p class="sub">Actual + estimate + FR, live stores.</p>${legendHtml(regions.map((r, i) => [r, CAT[i]]))}<div class="chartbox"><canvas id="dRegion" aria-label="Regional trend lines"></canvas></div></div>
-        <div class="card"><h2>Average ₹ per unit</h2><p class="sub">From actual bills (months with bills still pending are left out).</p><div class="chartbox"><canvas id="dRate" aria-label="Average rupees per unit"></canvas></div></div>
+        <div class="card"><h2>Total EB by region</h2>${legendHtml(regions.map((r, i) => [r, CAT[i]]))}<div class="chartbox"><canvas id="dRegion" aria-label="Regional trend lines"></canvas></div></div>
+        <div class="card"><h2>Average ₹ per unit</h2><div class="chartbox"><canvas id="dRate" aria-label="Average rupees per unit"></canvas></div></div>
       </div>
       <div class="grid2">
-        <div class="card"><h2>Top 15 stores · ${ML(focus)}</h2><p class="sub">Final ₹ (actual + estimate). Click a bar for the store.</p><div class="chartbox" style="height:420px"><canvas id="dTop" aria-label="Top stores"></canvas></div></div>
+        <div class="card"><h2>Top 15 stores · ${ML(focus)}</h2><div class="chartbox" style="height:420px"><canvas id="dTop" aria-label="Top stores"></canvas></div></div>
         <div class="card"><h2>By EB scope · ${ML(focus)}</h2><div class="tablewrap" style="max-height:none"><table><thead><tr><th>EB scope</th><th class="num">Stores</th><th class="num">Total ₹</th><th class="num">Share</th></tr></thead><tbody>
           ${scopes.map((x) => `<tr><td>${esc(x.sc)}</td><td class="num">${inr(x.n)}</td><td class="num">${inr(x.v)}</td><td class="num">${fin[fi] ? (x.v / fin[fi] * 100).toFixed(1) + '%' : ''}</td></tr>`).join('')}</tbody></table></div>
           <h2 style="margin-top:16px">Top cities · ${ML(focus)}</h2><div class="tablewrap" style="max-height:none"><table><thead><tr><th>City</th><th class="num">Stores</th><th class="num">Total ₹</th><th class="num">Avg / store</th><th class="num">₹/unit</th></tr></thead><tbody>
@@ -885,20 +885,20 @@
   function renderDownloads() {
     const months = rangeMonths(); const all = S.C.months; const dm = S.dlMonth && all.includes(S.dlMonth) ? S.dlMonth : focusMonth();
     const tag = ML(months[0]) + ' to ' + ML(months[months.length - 1]);
-    $('#tab-downloads').innerHTML = `<div class="card"><h2>Download corrected data</h2><p class="sub">Everything as the dashboard calculates it — corrected bill periods, amounts used, day-wise month split, estimates and links. The filters above (region, status, EB scope, store type, months) apply; press Reset to download everything.</p></div>
+    $('#tab-downloads').innerHTML = `<div class="card"><h2>Download corrected data</h2></div>
       <div class="grid2">
       <div class="card"><h2>Entire data · ${esc(tag)}</h2>
-        <div class="dl"><div><b>Complete workbook</b><div class="small muted">Monthly summary, store status, store-month detail, store × month (final / actual / units), all bills with charges & links, manual entries, store master — one file.</div></div><button class="btn primary" id="dlAll">Download</button></div>
-        <div class="dl"><div><b>Monthly bill summary</b><div class="small muted">Your summary format, month on month.</div></div><button class="btn" id="dlSum">Download</button></div>
-        <div class="dl"><div><b>Store-month detail</b><div class="small muted">One row per store per month: status, bill status, actual, estimate, final, charges, bill links.</div></div><button class="btn" id="dlSm">Download</button></div>
-        <div class="dl"><div><b>Store-month detail, one sheet per month</b><div class="small muted">Same as above, split into a sheet for every month.</div></div><button class="btn" id="dlSmEach">Download</button></div>
-        <div class="dl"><div><b>All corrected bills</b><div class="small muted">Every bill (dump + manual): corrected period, amount used, units, charges, month split, PDF link.</div></div><button class="btn" id="dlBills">Download</button></div>
+        <div class="dl"><div><b>Complete workbook</b></div><button class="btn primary" id="dlAll">Download</button></div>
+        <div class="dl"><div><b>Monthly bill summary</b></div><button class="btn" id="dlSum">Download</button></div>
+        <div class="dl"><div><b>Store-month detail</b></div><button class="btn" id="dlSm">Download</button></div>
+        <div class="dl"><div><b>Store-month detail, one sheet per month</b></div><button class="btn" id="dlSmEach">Download</button></div>
+        <div class="dl"><div><b>All corrected bills</b></div><button class="btn" id="dlBills">Download</button></div>
         <div class="dl"><div><b>Store RAW dump</b> (all 28 store columns + EB scope, one row per consumer no.) & <b>manual entries</b></div><div class="row"><button class="btn" id="dlSt">Store RAW dump</button><button class="btn" id="dlMan">Manual entries</button></div></div>
       </div>
       <div class="card"><h2>One month</h2><div class="field" style="max-width:220px"><label>Month</label><select id="dlMonth">${all.map((m) => `<option value="${m}"${m === dm ? ' selected' : ''}>${ML(m)}${S.C.share[m] < 0.5 ? ' (bills pending)' : ''}</option>`).join('')}</select></div>
-        <div class="dl"><div><b>Month pack</b><div class="small muted">Summary for the month, store-wise detail, bills touching the month with the amount & units that fall in it.</div></div><button class="btn primary" id="dlMon">Download</button></div>
+        <div class="dl"><div><b>Month pack</b></div><button class="btn primary" id="dlMon">Download</button></div>
         <div class="dl"><div><b>Store-wise for the month</b></div><button class="btn" id="dlMonSt">Download</button></div>
-        <div class="dl"><div><b>Bills for the month</b><div class="small muted">With days, amount and units inside the month.</div></div><button class="btn" id="dlMonB">Download</button></div>
+        <div class="dl"><div><b>Bills for the month</b></div><button class="btn" id="dlMonB">Download</button></div>
       </div></div>`;
     const busy = (fn) => async (e) => { const b = e.target; const t = b.textContent; b.disabled = true; b.textContent = 'Preparing…'; await new Promise((r) => setTimeout(r, 30)); try { fn(); } finally { b.disabled = false; b.textContent = t; } };
     $('#dlMonth').onchange = (e) => (S.dlMonth = e.target.value);
@@ -931,7 +931,7 @@
   }
   function renderRecon() {
     const X = S.recon;
-    $('#tab-recon').innerHTML = `<div class="card"><h2>Check RAW EB against the dump</h2><p class="sub">Upload your RAW EB sheet (xlsx / csv / tab-separated txt, the one with “&lt;Month&gt; Status” blocks). Every bill marked “Bill Received” is matched to the dump on consumer no. + bill dates (or the month the bill covers) and the amounts / units are compared.</p>
+    $('#tab-recon').innerHTML = `<div class="card"><h2>Check RAW EB against the dump</h2>
       <div class="drop" id="recDrop"><b>Drop RAW EB file</b> or click</div><input type="file" id="recFile" accept=".xlsx,.xls,.csv,.txt,.tsv" class="hidden"><div id="recRes"></div></div>${X ? '<div id="recOut"></div>' : ''}`;
     dropZone($('#recDrop'), $('#recFile'), handleRaw);
     if (!X) return;
@@ -967,8 +967,15 @@
   // ---------- boot ----------
   function showApp() { $('#login').classList.add('hidden'); $('#app').classList.remove('hidden'); $('#who').textContent = S.user ? S.user.email + (S.user.role === 'admin' ? ' · admin' : '') : ''; }
   function signedOut(msg) { API.token = ''; localStorage.removeItem('eb_token'); S.user = null; $('#app').classList.add('hidden'); $('#login').classList.remove('hidden'); $('#loginErr').textContent = msg || ''; }
+  // company logo: put the official file at brand/logo.svg or brand/logo.png
+  function loadLogo() {
+    const tryLoad = (srcs) => { if (!srcs.length) return; const img = new Image(); img.onload = () => { $$('.brandLogo').forEach((el) => { el.src = img.src; el.hidden = false; }); $$('.brandFallback').forEach((el) => (el.style.display = 'none')); }; img.onerror = () => tryLoad(srcs.slice(1)); img.src = srcs[0]; };
+    tryLoad(['brand/logo.svg', 'brand/logo.png']);
+  }
   async function boot() {
+    loadLogo();
     $$('#tabs button').forEach((b) => (b.onclick = () => { S.tab = b.dataset.tab; render(); }));
+    $('#pwShow').onclick = () => { const i = $('#pw'); const show = i.type === 'password'; i.type = show ? 'text' : 'password'; $('#pwShow').textContent = show ? 'Hide' : 'Show'; $('#pwShow').setAttribute('aria-label', show ? 'Hide password' : 'Show password'); };
     $('#goUpload').onclick = () => { S.tab = 'upload'; render(); };
     bindFilters();
     let health = null;

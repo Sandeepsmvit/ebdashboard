@@ -409,10 +409,11 @@
       }
     }
     // city / region / overall average of full-month actual bills (Zepto + LL stores, live whole month, bill fully received)
+    const avgScopes = new Set(st.provisionScopes || ['Zepto', 'LL reimbursement', 'Information NA']);
     const avg = new Map(); const add = (k, v) => { const x = avg.get(k) || [0, 0]; x[0] += v; x[1]++; avg.set(k, x); };
     for (const r of recs) {
       if (r.status !== 'Live' || r.liveDays < r.dim || r.billStatus !== 'Bill received' || !(r.actual > 0)) continue;
-      if (r.scope !== 'Zepto' && r.scope !== 'LL reimbursement') continue;
+      if (!avgScopes.has(r.scope)) continue;
       const s = stores.get(r.sc); add(r.ym + '|c|' + (s.city || ''), r.actual); add(r.ym + '|r|' + (s.region || ''), r.actual); add(r.ym + '|all', r.actual);
     }
     // average for the month; if that month has no complete bills yet (latest month), use the most recent earlier month that has
