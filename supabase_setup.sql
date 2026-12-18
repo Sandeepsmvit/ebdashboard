@@ -38,10 +38,22 @@ create table if not exists public.eb_store (
   updated_at timestamptz not null default now()
 );
 
+-- v3: more store-master columns (bulk update from Excel)
+alter table public.eb_store add column if not exists project_code text;
+alter table public.eb_store add column if not exists launch_month date;
+alter table public.eb_store add column if not exists colocation text;      -- Standalone / Co-located
+alter table public.eb_store add column if not exists meter_count integer;  -- as per records (checked against consumer nos)
+
 -- meters: consumer no (CA) → store. ca = CA without leading zeros (matching key)
 create table if not exists public.eb_meter (
   ca text primary key, ca_raw text, store_code text not null references public.eb_store(store_code) on delete cascade
 );
+alter table public.eb_meter add column if not exists cycle text;
+alter table public.eb_meter add column if not exists eb_board text;          -- EB board name / landlord name
+alter table public.eb_meter add column if not exists billing_unit text;      -- KWH / KVAH
+alter table public.eb_meter add column if not exists mf numeric;
+alter table public.eb_meter add column if not exists load_agreement text;
+alter table public.eb_meter add column if not exists sanctioned_load text;
 create index if not exists eb_meter_store_idx on public.eb_meter (store_code);
 
 -- manual entries: LL / landlord bills not in the dump, FR reimbursement, Power NA months

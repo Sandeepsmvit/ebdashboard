@@ -325,9 +325,9 @@
     const s = String(v || '').toLowerCase();
     if (/dark/.test(s)) return 'Dark Mode';
     if (/temp/.test(s)) return 'Temp Closed';
-    if (/closed|relocat/.test(s)) return 'Perm. Closed';
+    if (/closed|relocat|dropped/.test(s)) return 'Perm. Closed';
     if (/upcoming|to be live|not launched/.test(s)) return 'Upcoming';
-    if (/live|active|running/.test(s)) return 'Live';
+    if (/live|active|running|launched/.test(s)) return 'Live';
     return s ? v : 'Live';
   }
   const looksCode = (s) => /^[A-Za-z0-9]+_[A-Za-z0-9_]+$/.test(s || '');

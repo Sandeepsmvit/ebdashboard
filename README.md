@@ -38,7 +38,7 @@ Rename it under *Site configuration → Change site name*. To update later, open
 ---
 
 ## Monthly use
-1. **Store master** (first time, then whenever stores change): Store master tab → *Upload store master* (`Store master from RAW EB.xlsx` is ready), or *+ Add store* / click a store to edit. Fields: store code, name, region, city, status (+ “since” date for Dark Mode / Temp Closed), EB scope (Zepto / LL reimbursement / Information NA / Franchise / Power NA (on DG)), store type, ownership, launch date, closed date, FR monthly amount, consumer nos (one per meter → meter count).
+1. **Store master** (first time, then whenever stores change): Store master tab → *Bulk update from Excel* — one row per consumer no. with Region, City, Store Name, Store Code, Project Code, Launch date, Launch Month, Closed date, Store owned by/Franchise/inhouse, Store Type, Standalone Co-located, Meter count, Cycle, EB Board Name / Landlord Name, Billing done in KWH/KVAH, Consumer No., MF, Load As per Agreement, Sanctioned Load (+ optional Store Status, EB Scope, Status Since, FR Monthly Amount, Remarks). Matched on Store Code; only columns in the file change, blank cells keep the old value; RAW EB works as it is. Or *+ Add store* / click a store to edit. Fields: store code, name, region, city, status (+ “since” date for Dark Mode / Temp Closed), EB scope (Zepto / LL reimbursement / Information NA / Franchise / Power NA (on DG)), store type, ownership, launch date, closed date, FR monthly amount, consumer nos (one per meter → meter count).
 2. **Dump**: Upload → drop BillDetails .xlsx → check preview → Save. Re-uploading overlapping dates is safe.
 3. **LL bills & manual**: add landlord bills (period from/to, amount, units, link), FR reimbursement for a month, or mark a store Power NA (on DG) for a month. One by one or bulk via the template.
 4. **Dashboard**: total EB by month (actual / estimate / FR), bill status, region trend, ₹/unit, top stores, EB scope and city split, live store count. Click bars to drill.
@@ -47,6 +47,12 @@ Rename it under *Site configuration → Change site name*. To update later, open
 7. **RAW EB check**: upload the RAW EB sheet → bill-by-bill comparison with the dump (match / amount differs / dates differ / missing in dump / missing in RAW EB), click to list, export.
 8. **Monthly summary**: your bill summary format, month on month, with filters (region, city, status, EB scope, store type). Click any number → stores behind it → click a store → month-wise detail, every bill with charges and PDF link.
 9. **Checks** before sharing.
+
+## Backdated bills
+A dump with older bills (even months before anything uploaded so far) is fine: the bills are saved, the months are added on the left automatically, their cost goes to the right months, and any estimate for those days is replaced by the actual. A revised bill for the same consumer no. and same closing date replaces the older one (latest uploaded wins).
+
+## Upgrading from an earlier version
+Run `supabase_setup.sql` again — it only adds what is missing.
 
 ## Upgrading from v1
 Run the new `supabase_setup.sql` again (it adds the new tables/columns and removes the old `eb_stores` table), replace the site files on Netlify (keep your `config.js`), then upload the store master.
