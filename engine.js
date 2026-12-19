@@ -37,7 +37,7 @@
 
   function parseDate(v) {
     if (v == null || v === '') return null;
-    if (v instanceof Date && !isNaN(v)) return dn(v.getFullYear(), v.getMonth() + 1, v.getDate());
+    if (v instanceof Date && !isNaN(v)) return jsDay(v);
     if (typeof v === 'number') { if (v > 20000 && v < 80000) return Math.round(v) - 25569; return null; } // Excel serial
     const s = String(v).trim();
     let m;
@@ -49,9 +49,57 @@
     if ((m = /^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})(?:\s.*)?$/.exec(s))) { const y = fixYear(+m[3]); if (okDate(y, +m[2], +m[1])) return dn(y, +m[2], +m[1]); if (okDate(y, +m[1], +m[2])) return dn(y, +m[1], +m[2]); return null; }
     return null;
   }
+  // Excel date cells read in India time come back as 23:59:50 of the previous day (old +05:21 offset) – round to the nearest day.
+  function jsDay(v) { const t = v.getTime() - v.getTimezoneOffset() * 60000; return Math.floor((t + 2 * 3600000) / DAY); }
+  /** Every way a date cell can be read: "05/04/2026" may be 5-Apr (d/m) or 4-May (m/d). */
+  function dateCands(v) {
+    if (v == null || v === '') return [];
+    if (typeof v === 'string' && /^\d{5}(\.0+)?$/.test(v.trim())) v = +v;
+    const s = String(v).trim(); let m;
+    if (typeof v === 'string' && (m = /^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})(?:\s.*)?$/.exec(s))) {
+      const a = +m[1], b = +m[2], y = fixYear(+m[3]); const out = [];
+      if (okDate(y, b, a)) out.push({ d: dn(y, b, a), c: a === b ? 'x' : 'dmy' });
+      if (a !== b && okDate(y, a, b)) out.push({ d: dn(y, a, b), c: 'mdy' });
+      return out;
+    }
+    const d = parseDate(v); return d == null ? [] : [{ d, c: 'x' }];
+  }
+  /** Bill period from two date cells, choosing the reading that makes sense:
+   *  same style for both dates (d/m or m/d), "to" after "from" (swapped if typed the other way round), a sane length,
+   *  and the closing date nearest to the anchor (bill issue date / end of the tracker month). */
+  function pickPeriod(fv, tv, anchor, opt) {
+    const o = opt || {}; const F = dateCands(fv), T = dateCands(tv);
+    const one = (C) => { if (!C.length) return null; if (anchor == null || C.length === 1) return C[0]; return C.slice().sort((p, q) => Math.abs(p.d - anchor) - Math.abs(q.d - anchor))[0]; };
+    if (!F.length || !T.length) { const f = one(F), t = one(T); return { from: f ? f.d : null, to: t ? t.d : null, swapped: false, mdy: (f && f.c === 'mdy') || (t && t.c === 'mdy') }; }
+    const search = (FF, TT) => {
+      let best = null; const all = [];
+      for (const f of FF) for (const t of TT) {
+        let a = f.d, b = t.d, sw = false; if (b < a) { if (f.yf || t.yf) continue; const x = a; a = b; b = x; sw = true; }
+        const len = b - a; let sc = 0;
+        if (len === 0 || len > (o.maxLen || 400)) sc += 5000;
+        if (f.c !== 'x' && t.c !== 'x' && f.c !== t.c) sc += 400;          // one date d/m and the other m/d – unlikely
+        if (sw) sc += 30;
+        if (anchor != null) sc += Math.abs(b - anchor);
+        sc += Math.abs(len - 30) * 0.5 + (len < 10 ? 20 : 0);              // bills are mostly ~30 days
+        if (f.c === 'mdy' || t.c === 'mdy') sc += 8;                         // Indian d/m is the default
+        sc += ((f.yf || 0) + (t.yf || 0)) * 60;
+        if (sc < 5000) all.push({ from: a, to: b, sc });
+        if (!best || sc < best.sc) best = { sc, from: a, to: b, swapped: sw, mdy: f.c === 'mdy' || t.c === 'mdy', yfix: !!(f.yf || t.yf) };
+      }
+      if (best) best.alts = all.filter((x) => x.from !== best.from || x.to !== best.to);
+      return best;
+    };
+    let best = search(F, T);
+    if (o.yfix && anchor != null && (!best || best.sc >= 5000 || Math.abs(best.to - anchor) > 200 || (best.swapped && best.to - best.from > 100))) { // year typed wrong (02-07-2027, 06-03-2024) – also try the anchor's year
+      const ay = ymd(anchor).y;
+      const fx = (C) => C.concat(...C.filter((c) => Math.abs(c.d - anchor) > 200).map((c) => { const a = ymd(c.d); return [ay, ay - 1].filter((y) => y !== a.y && okDate(y, a.m, a.d)).map((y) => ({ d: dn(y, a.m, a.d), c: c.c, yf: 1 })); }));
+      const b2 = search(fx(F), fx(T)); if (b2 && (!best || b2.sc < best.sc)) best = b2;
+    }
+    return best || { from: null, to: null, swapped: false, mdy: false };
+  }
   function parseBillMonth(v) {
     if (v == null || v === '') return null;
-    if (v instanceof Date && !isNaN(v)) return { y: v.getFullYear(), m: v.getMonth() + 1 };
+    if (v instanceof Date && !isNaN(v)) { const a = ymd(jsDay(v)); return { y: a.y, m: a.m }; }
     const s = String(v).trim();
     let m;
     if ((m = /^([A-Za-z]{3,9})[-\/ ,']*(\d{2,4})$/.exec(s))) { const mo = MON[m[1].toLowerCase()]; return mo ? { y: fixYear(+m[2]), m: mo } : null; }
@@ -126,12 +174,29 @@
       if (!(abdd > 0) && !(curAmt > 0)) { out.skipped.push({ row: i + 2, ca, site, reason: abdd == null && !curAmt ? 'Blank amount (placeholder row)' : 'Zero / negative amount', amount: abdd }); return; }
       const bm = parseBillMonth(g(r, 'billMonth'));
       const flags = [];
-      let from = parseDate(g(r, 'prev')), to = parseDate(g(r, 'cur')), src = 'reading';
-      const dob = num(g(r, 'days'));
+      const dob = num(g(r, 'days')); const issue = parseDate(g(r, 'issue'));
+      const anchor = issue != null ? issue : bm ? dn(bm.y, bm.m, 1) : null;
+      const pp = pickPeriod(g(r, 'prev'), g(r, 'cur'), anchor);
+      let from = pp.from, to = pp.to, src = 'reading';
       const valid = (a, b) => a != null && b != null && b > a && b - a <= 400;
-      if (from != null && to != null && to < from && valid(to, from)) { const x = from; from = to; to = x; flags.push('Reading dates were swapped in the dump'); }
+      if (pp.swapped && valid(from, to)) flags.push('Reading dates were swapped in the dump');
+      if (pp.mdy && valid(from, to)) flags.push('Reading dates were typed month-first (m/d)');
+      // year typo, e.g. 16-Jun-20 → 16-Jun-26 on a bill issued Jul-26
+      if (valid(from, to) && issue != null && ymd(to).y < ymd(issue).y - 1) {
+        const yi = ymd(issue).y; const shift = (n, y) => { const a = ymd(n); return okDate(y, a.m, a.d) ? dn(y, a.m, a.d) : null; };
+        for (const y of [yi, yi - 1]) {
+          const t2 = shift(to, y), f2 = shift(from, y + (ymd(from).y - ymd(to).y));
+          if (valid(f2, t2) && t2 <= issue + 5 && (!(dob > 0) || Math.abs(t2 - f2 - dob) <= 3)) { flags.push('Reading date year was wrong (' + ymd(to).y + ') – corrected to ' + y); from = f2; to = t2; break; }
+        }
+      }
+      // closing reading after the bill was issued is impossible
+      if (valid(from, to) && issue != null && to > issue + 5) {
+        if (dob > 0 && from + Math.round(dob) <= issue + 5 && from + Math.round(dob) > from) { to = from + Math.round(dob); flags.push('Current Reading Date was after the bill date – used Previous Reading Date + Days of Bill'); }
+        else if (issue - from >= 7 && issue - from <= 100) { to = issue; flags.push('Current Reading Date was after the bill date – period ended at the bill date'); }
+        else { from = null; to = null; flags.push('Reading dates were after the bill date – ignored'); }
+      }
       if (!valid(from, to)) {
-        const e = expenseDates(g(r, 'expense')); const issue = parseDate(g(r, 'issue'));
+        const e = expenseDates(g(r, 'expense'));
         if (e) { const a = ymd(e.to); if (a.d === dim(a.y, a.m)) e.to += 1; } // "01-08 to 31-08" is inclusive
         if (e && valid(e.from, e.to) && (issue == null || e.to <= issue + 3)) { from = e.from; to = e.to; src = 'expense'; }
         else if (to != null && dob > 0 && dob <= 400) { from = to - Math.round(dob); src = 'days'; }
@@ -444,6 +509,12 @@
   // ======================= RAW EB (tracker) reconciliation =======================
   const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
   /** aoa = sheet as array of arrays (RAW EB wide sheet: store columns, then one block per month "<Month> Status" …). */
+  // RAW EB bill dates: a bill in the "May" block normally closes around 1-Jun, so dates typed m/d or d/m are read the way that fits.
+  function rawPeriod(fv, tv, ym) {
+    const [y, m] = ym.split('-').map(Number); const n = addMonths(y, m, 1);
+    const p = pickPeriod(fv, tv, dn(n.y, n.m, 1), { maxLen: 400, yfix: true });
+    return { from: iso(p.from), to: iso(p.to), swapped: !!p.swapped, mdy: !!p.mdy, alts: (p.alts || []).map((x) => [iso(x.from), iso(x.to)]) };
+  }
   function parseRawEB(aoa, refYm) {
     let hi = -1;
     for (let i = 0; i < Math.min(20, aoa.length); i++) { const h = (aoa[i] || []).map(norm); if (h.includes('consumerno') || h.includes('consumernumber')) { hi = i; break; } }
@@ -472,11 +543,10 @@
         const total = num(g(b.c.total)), st = g(b.c.st) ? String(g(b.c.st)).trim() : '';
         if (!st && total == null) continue;
         rows.push({ ca, caKey: caMatchKey(ca), store: g(B.store) || '', code: g(B.code) || '', city: g(B.city) || '', region: g(B.region) || '', ym: b.ym,
-          from: iso(parseDate(g(b.c.from))), to: iso(parseDate(g(b.c.to))), swapped: false, total, kwh: num(g(b.c.kwh)), kvah: num(g(b.c.kvah)),
+          ...rawPeriod(g(b.c.from), g(b.c.to), b.ym), total, kwh: num(g(b.c.kwh)), kvah: num(g(b.c.kvah)),
           actUnits: num(g(b.c.au)), actAmt: num(g(b.c.aa)), link: g(b.c.link) || '', status: st, scope: g(b.c.scope) || '', remarks: g(b.c.rem) || '' });
       }
     }
-    for (const r of rows) if (r.from && r.to && r.to < r.from) { const x = r.from; r.from = r.to; r.to = x; r.swapped = true; }
     return { rows, months: blocks.map((b) => b.ym) };
   }
 
@@ -498,7 +568,13 @@
       let inMonth = cand.filter((b) => main.get(b.key) === r.ym);
       if (!inMonth.length) inMonth = cand.filter((b) => covers.get(b.key) && covers.get(b.key).has(r.ym)); // bi-monthly / long bill spanning this month
       let bill = null, how = '';
-      if (r.from && r.to) { bill = cand.find((b) => Math.abs(fromIso(b.period_from) - fromIso(r.from)) <= 1 && Math.abs(fromIso(b.period_to) - fromIso(r.to)) <= 1); if (bill) how = 'dates'; }
+      if (r.from && r.to) {
+        const near = (f, t) => cand.find((b) => Math.abs(fromIso(b.period_from) - fromIso(f)) <= 1 && Math.abs(fromIso(b.period_to) - fromIso(t)) <= 1);
+        bill = near(r.from, r.to);
+        // the same dates read the other way (d/m vs m/d) match a dump bill → that reading was the right one
+        if (!bill) for (const [f, t] of r.alts || []) { const b = near(f, t); if (b) { bill = b; r.from = f; r.to = t; break; } }
+        if (bill) how = 'dates';
+      }
       if (!bill && inMonth.length) { bill = inMonth.slice().sort((a, b) => Math.abs((a.abdd || 0) - (r.total || 0)) - Math.abs((b.abdd || 0) - (r.total || 0)))[0]; how = 'month'; }
       if (!bill && r.total > 0) { bill = cand.find((b) => near(b.abdd, r.total, 2) || near(b.current_amt, r.total, 2)); if (bill) how = 'amount'; }
       let result;
@@ -539,6 +615,6 @@
     return { rows: out, dumpOnly, summary: [...sum.values()].sort((a, b) => (a.ym < b.ym ? -1 : 1)) };
   }
 
-  const api = { parseRawEB, reconcileRaw, buildStoreMonths, normScope, normStatus, nameFromBill, SCOPES, monthBounds, parseDump, dedupe, allocate, runChecks, billAmount, splitDays, parseDate, parseBillMonth, expenseDates, num, cleanCA, caMatchKey, iso, fromIso, fmtDate, ymKey, ymOf, dim, monthLabel, mapHeaders, norm };
+  const api = { parseRawEB, reconcileRaw, buildStoreMonths, normScope, normStatus, nameFromBill, SCOPES, monthBounds, parseDump, dedupe, allocate, runChecks, billAmount, splitDays, parseDate, pickPeriod, dateCands, parseBillMonth, expenseDates, num, cleanCA, caMatchKey, iso, fromIso, fmtDate, ymKey, ymOf, dim, monthLabel, mapHeaders, norm };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.EBEngine = api;
 })(typeof self !== 'undefined' ? self : this);
