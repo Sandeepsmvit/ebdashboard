@@ -262,6 +262,8 @@
       return R(cur, 'Arrear ' + fmt(arr) + ' left out – used Current Bill Amount', true);
     }
     if (cur > 0 && arr < 0 && Math.abs(arr) >= Math.max(100, 0.02 * cur)) return R(cur, 'Credit/advance ' + fmt(arr) + ' ignored – used Current Bill Amount', true);
+    // ABDD far below the bill's own Current Bill Amount (₹3, "2026", units copied in, advance adjusted) → the bill's cost is Current Bill Amount
+    if (base > 0 && cur > 1000 && base < cur * 0.5) return R(cur, 'Amount Before Due Date ' + fmt(base) + ' is far below Current Bill Amount – used Current Bill Amount', true);
     if (base > 0 && cur > 0 && base > cur * 1.2 + 1000) return R(cur, 'Amount Before Due Date ' + fmt(base) + ' looks like it holds old dues – used Current Bill Amount', true);
     if (base > 0) return R(base);
     if (cur > 0) return R(cur, abdd < 0 ? 'Credit balance (Amount Before Due Date ' + fmt(abdd) + ') – used Current Bill Amount' : 'Amount Before Due Date blank – used Current Bill Amount', true);
