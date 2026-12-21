@@ -58,6 +58,9 @@ async function auth(req) {
   return { email: u.email, role: u.role };
 }
 
+// "abc", W/"abc", "abc-df", abc → abc (edges and browsers decorate ETags differently)
+const normTag = (e) => String(e || '').trim().replace(/^W\//, '').replace(/"/g, '').replace(/[-;](df|gzip|br|zstd)$/i, '');
+
 export default async (req) => {
   const url = new URL(req.url);
   const route = url.pathname.replace(/^\/(\.netlify\/functions\/)?api\/?/, '').replace(/\/$/, '');
@@ -125,18 +128,22 @@ export default async (req) => {
     if (route === 'get' && m === 'GET') {
       const r = await store.getWithMetadata(key, { type: 'text' });
       if (!r) return err(404, 'Not found.');
-      const etag = r.etag || '';
-      if (etag && req.headers.get('if-none-match') === etag) return new Response(null, { status: 304, headers: { etag, 'cache-control': 'private, no-cache' } });
-      return new Response(r.data, { status: 200, headers: { 'content-type': 'application/json; charset=utf-8', etag, 'cache-control': 'private, no-cache', 'x-eb-meta': JSON.stringify(r.metadata || {}) } });
+      // the version travels in x-eb-etag: Netlify's edge may rewrite the standard ETag header (e.g. when it compresses the response)
+      return new Response(r.data, { status: 200, headers: { 'content-type': 'application/json; charset=utf-8', 'x-eb-etag': r.etag || '', 'cache-control': 'private, no-store', 'x-eb-meta': JSON.stringify(r.metadata || {}) } });
     }
     if (route === 'put' && (m === 'PUT' || m === 'POST')) {
       const text = await req.text();
       try { JSON.parse(text); } catch { return err(400, 'Body must be JSON.'); }
       const base = url.searchParams.get('base') || '';
       const meta = { by: me.email, at: new Date().toISOString() };
-      const res = base === 'new' || !base ? await store.set(key, text, { metadata: meta, onlyIfNew: true }) : await store.set(key, text, { metadata: meta, onlyIfMatch: base });
-      if (!res.modified) { const cur = await store.getMetadata(key); return json({ error: 'Changed by someone else — reload and try again.', etag: cur ? cur.etag : null }, 409); }
-      return json({ etag: res.etag });
+      const cur = await store.getMetadata(key);
+      const conflict = () => json({ error: 'Changed by someone else — reload and try again.', etag: cur ? cur.etag : null }, 409);
+      let res;
+      if (!cur) { if (base && base !== 'new') return conflict(); res = await store.set(key, text, { metadata: meta, onlyIfNew: true }); }
+      else { if (normTag(cur.etag) !== normTag(base)) return conflict(); res = await store.set(key, text, { metadata: meta, onlyIfMatch: cur.etag }); }
+      if (res && res.modified === false) { const now = await store.getMetadata(key); return json({ error: 'Changed by someone else — reload and try again.', etag: now ? now.etag : null }, 409); }
+      const etag = (res && res.etag) || ((await store.getMetadata(key)) || {}).etag || '';
+      return json({ etag });
     }
     if (route === 'del' && (m === 'DELETE' || m === 'POST')) { await store.delete(key); return json({ ok: true }); }
 

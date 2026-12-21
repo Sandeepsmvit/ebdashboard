@@ -35,7 +35,7 @@
     token: localStorage.getItem('eb_token') || '',
     async call(path, opt) {
       opt = opt || {}; const h = Object.assign({}, opt.headers || {}); if (API.token) h.authorization = 'Bearer ' + API.token;
-      const r = await fetch('/api/' + path, Object.assign({}, opt, { headers: h, cache: 'no-cache' }));
+      const r = await fetch('/api/' + path, Object.assign({}, opt, { headers: h, cache: 'no-store' }));
       if (r.status === 401 && path !== 'login') { signedOut('Your session ended — please sign in again.'); throw Object.assign(new Error('Please sign in again.'), { status: 401 }); }
       return r;
     },
@@ -47,7 +47,7 @@
     if (r.status === 404) { MEM[key] = { etag: 'new', rows: new Map() }; return; }
     if (!r.ok) throw new Error('Could not load ' + key + ' (' + r.status + ')');
     const arr = await r.json(); const pk = T[key.split('/')[0]];
-    MEM[key] = { etag: r.headers.get('etag') || 'new', rows: new Map(arr.map((x) => [x[pk], x])) };
+    MEM[key] = { etag: r.headers.get('x-eb-etag') || r.headers.get('etag') || 'new', rows: new Map(arr.map((x) => [x[pk], x])) };
   }
   async function saveChunk(key, apply) {
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -57,7 +57,7 @@
       const body = JSON.stringify([...rows.values()]);
       if (body.length > 5.5e6) throw new Error('Too much data in one block (' + key + '). Ask for the storage to be split further.');
       try { const j = await API.json('put?key=' + encodeURIComponent(key) + '&base=' + encodeURIComponent(c.etag || 'new'), { method: 'PUT', body, headers: { 'content-type': 'application/json' } }); MEM[key] = { etag: j.etag, rows }; return; }
-      catch (e) { if (e.status === 409) { await fetchChunk(key); continue; } throw e; }
+      catch (e) { if (e.status === 409) { delete MEM[key]; await new Promise((ok) => setTimeout(ok, 300 * (attempt + 1))); await fetchChunk(key); continue; } throw e; }
     }
     throw new Error('Someone else is changing the same data right now — please try again.');
   }
